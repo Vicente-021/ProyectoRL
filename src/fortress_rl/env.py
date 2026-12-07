@@ -136,6 +136,19 @@ def _stop_craftground_processes(processes: Sequence[Any]) -> None:
     psutil.wait_procs(alive, timeout=2.0)
 
 
+def craftground_commands(tick_rate: int) -> list[str]:
+    """Build the shared per-world setup commands for a CraftGround episode."""
+    if isinstance(tick_rate, bool) or not isinstance(tick_rate, int):
+        raise ValueError("tick_rate must be an integer")
+    if not 1 <= tick_rate <= 10_000:
+        raise ValueError("tick_rate must be between 1 and 10000")
+    return [
+        f"tick rate {tick_rate}",
+        "difficulty peaceful",
+        "gamerule doMobSpawning false",
+    ]
+
+
 @dataclass(frozen=True)
 class GoalBounds:
     """Axis-aligned target region in Minecraft block coordinates."""
@@ -629,6 +642,7 @@ def make_craftground_env(
     frame_stack: int = 4,
     max_episode_steps: int = 500,
     verbose_gradle: bool = False,
+    tick_rate: int = 20,
 ) -> NetherFortressEnv:
     """Construct CraftGround 1.21.0 and wrap it for the fortress task.
 
@@ -639,11 +653,7 @@ def make_craftground_env(
     """
     import craftground
 
-    initial_commands = [
-        "tick rate 20",
-        "difficulty peaceful",
-        "gamerule doMobSpawning false",
-    ]
+    initial_commands = craftground_commands(tick_rate)
     initial_config = craftground.InitialEnvironmentConfig(
         image_width=image_size[0],
         image_height=image_size[1],

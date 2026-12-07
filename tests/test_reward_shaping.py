@@ -5,7 +5,10 @@ import numpy as np
 from gymnasium import spaces
 
 from fortress_rl.env import GoalBounds
-from fortress_rl.reward_shaping import PotentialDistanceReward
+from fortress_rl.reward_shaping import (
+    PotentialDistanceReward,
+    WaypointPotentialReward,
+)
 
 
 class PositionEnv(gym.Env):
@@ -55,6 +58,58 @@ class PotentialDistanceRewardTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(RuntimeError, "reset"):
             env.step(0)
+
+
+class WaypointPotentialRewardTests(unittest.TestCase):
+    def test_reaching_checkpoint_advances_route_without_leaking_waypoint(self):
+        env = WaypointPotentialReward(
+            PositionEnv(),
+            GoalBounds((10, 64, 0), (10, 64, 0)),
+            [(2, 64, 0)],
+            gamma=0.9,
+            scale=0.5,
+            waypoint_radius=0.5,
+        )
+        observation, _ = env.reset()
+        next_observation, reward, terminated, truncated, info = env.step(0)
+
+        self.assertEqual(observation.shape, next_observation.shape)
+        self.assertGreater(reward, 0)
+        self.assertFalse(terminated)
+        self.assertFalse(truncated)
+        self.assertEqual(info["waypoints_reached"], 1)
+        self.assertEqual(info["waypoints_total"], 1)
+        self.assertEqual(info["reward_terminal"], 0.0)
+
+    def test_rejects_empty_or_non_finite_routes(self):
+        for points in ([], [(1.0, float("nan"), 2.0)]):
+            with self.subTest(points=points), self.assertRaises(ValueError):
+                WaypointPotentialReward(
+                    PositionEnv(),
+                    GoalBounds((10, 64, 0), (10, 64, 0)),
+                    points,
+                )
+
+    def test_supports_per_waypoint_radii(self):
+        env = WaypointPotentialReward(
+            PositionEnv(),
+            GoalBounds((10, 64, 0), (10, 64, 0)),
+            [(2.9, 64, 0)],
+            waypoint_radii=[0.5],
+        )
+        env.reset()
+        _, _, _, _, info = env.step(0)
+        self.assertEqual(info["waypoints_reached"], 0)
+
+    def test_rejects_mismatched_or_invalid_waypoint_radii(self):
+        for radii in ([0.5, 0.75], [0.0], [float("nan")]):
+            with self.subTest(radii=radii), self.assertRaises(ValueError):
+                WaypointPotentialReward(
+                    PositionEnv(),
+                    GoalBounds((10, 64, 0), (10, 64, 0)),
+                    [(2, 64, 0)],
+                    waypoint_radii=radii,
+                )
 
 
 if __name__ == "__main__":

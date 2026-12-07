@@ -56,12 +56,17 @@ Integrantes: Vicente Hernández y Vicente Wiederhold
 - [x] Medición CraftGround: 10 episodios, límite 100 decisiones (950 ejecutadas);
   arranque inicial 64.2 s, resets posteriores 0.05–0.90 s, throughput de
   interacciones 5.03 decisiones/s, steady state 4.92/s, end-to-end 3.69/s.
-- [ ] Decidir si CraftGround ofrece throughput suficiente para entrenar directamente;
-  si no, activar el simulador propio como respaldo.
+- [x] Hacer configurable el tickrate del entorno (predeterminado 20 TPS).
+- [x] Benchmark preliminar de tickrate (3 episodios × 50 decisiones, seed 0):
+  20 TPS = 5.34 decisiones/s de interacción; 40 TPS = 10.30 decisiones/s.
+  Cuatro macros forward avanzaron 2.978 bloques a ambas tasas. Repetir con más
+  episodios antes de fijar 40 TPS como configuración por defecto.
 
 ## Entrenamiento y evaluación
 
 - [ ] Preparar mundos/seeds y separar por seed: 70% train, 15% validación, 15% test.
+- [x] Preparar seed piloto adicional `54321`: fortaleza localizada en `(-720,-384)`,
+  lava well room extraída de NBT y spawn de entrada comprobado en suelo.
 - [x] Implementar runner reproducible de baseline aleatorio con métricas de
   éxito, duración, distribución de acciones y throughput.
 - [x] Ejecutar baseline aleatorio: 0/10 éxitos; 1 episodio terminó en muerte al
@@ -81,6 +86,29 @@ Integrantes: Vicente Hernández y Vicente Wiederhold
 - [x] Probar PPO ajustado (20,480 pasos; `gamma=0.995`, `gae_lambda=0.98`,
   `ent_coef=0.03`, `learning_rate=1e-4`): 0 éxitos con recompensa sparse.
 - [x] Probar reward shaping potencial como ablación separada.
+- [x] Implementar wrapper de potencial con sub-metas ordenadas por una ruta
+  transitable conocida.
+- [ ] Extraer/verificar waypoints de corredores para la seed piloto antes de
+  entrenar con shaping por ruta; no usar puntos inventados en línea recta.
+- [x] Extraer waypoints NBT de una ruta candidata para seed `54321` y verificar
+  físicamente el spawn más el primer tramo de escaleras.
+- [x] Ejecutar DQN con shaping por ruta en `54321` (20k pasos): varios episodios
+  alcanzaron 3/3 checkpoints y 90% de reducción de distancia (proxy), pero 0 éxitos.
+- [x] Validar en Minecraft el desvío desde el tercer checkpoint hasta la AABB:
+  este por el pasillo, norte, oeste y sur; llegada observada en
+  `(-707.75, 67, -394.87)` con `is_success=True`.
+- [x] Reanudar DQN `54321` 10k pasos con la ruta completa: 0 éxitos,
+  máximo 6/7 checkpoints y 90% de reducción proxy. Evaluación greedy no
+  completó la ruta.
+- [x] Ablación de radios específicos en el giro final (`0.6` y `0.8` bloques):
+  10k pasos adicionales, 0 éxitos y máximo 6/7 checkpoints; sin mejora observable.
+- [x] Implementar curriculum común para PPO-SB3 y DQN-SB3: entrada final (25k),
+  desvío desde checkpoint 3 (50k), ruta completa desde spawn (125k); las
+  coordenadas quedan fuera de la observación.
+- [ ] (En curso) Ejecutar el curriculum con 200k pasos por algoritmo,
+  secuencialmente, manteniendo el mismo mundo, observaciones y acciones.
+- [ ] Preparar coordenadas verificadas de fortress/entrada/lava well room para
+  al menos una segunda seed antes de entrenar o reportar generalización.
 - [ ] Ejecutar DQN de SB3 como referencia para validar el DQN propio.
 - [ ] Mantener iguales observación, acciones, presupuesto de interacciones y seeds.
 - [ ] Evaluar tasa de éxito, pasos a la meta, variabilidad, curvas de aprendizaje y

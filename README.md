@@ -109,6 +109,26 @@ cliente nativo de CraftGround.
 El audio está silenciado por defecto para evitar fallos del backend OpenAL de
 Windows; puedes activarlo con `--audio`.
 
+### Tickrate y velocidad de entrenamiento
+
+CraftGround sincroniza cada acción del agente con un tick del cliente y otro
+del servidor. Por eso un tickrate mayor no implica automáticamente más acciones
+de RL por segundo; también puede alterar la física o sobrecargar el juego. El
+valor estable medido hasta ahora es `20`. Un primer benchmark corto (3 episodios,
+50 decisiones) dio 5.34 decisiones/s a 20 TPS y 10.30 decisiones/s a 40 TPS;
+cuatro macros forward recorrieron 2.978 bloques a ambas tasas. Es evidencia
+preliminar, no una comparación estadística definitiva. Se puede probar otro valor en el
+baseline, PPO o DQN con `--tick-rate`, manteniendo iguales los demás parámetros:
+
+```bash
+python -m fortress_rl.baseline --episodes 3 --max-episode-steps 100 --seed 0 --tick-rate 20 --output results/tps20.json
+python -m fortress_rl.baseline --episodes 3 --max-episode-steps 100 --seed 0 --tick-rate 40 --output results/tps40.json
+```
+
+Compara `policy_steps_per_second` y la mediana de tiempo de episodio. `40` es un
+candidato prometedor para el siguiente piloto; conserva `20` como referencia y
+repite la medición si se necesita una conclusión rigurosa.
+
 Iniciar el entrenamiento con los valores piloto:
 
 ```bash
@@ -159,3 +179,47 @@ python -m fortress_rl.train_dqn_sb3 --total-timesteps 20000 --reward-shaping
 
 El shaping potencial solo usa posición y meta para modificar la recompensa; no
 añade esas coordenadas a la observación de la política.
+
+### Sub-metas por ruta transitable
+
+La distancia euclídea puede premiar acercarse a través de una pared o de la
+lava. Para usar checkpoints sobre corredores verificados, prepara un JSON con
+coordenadas seguras de la ruta, en orden:
+
+```json
+{
+  "waypoints": [[X1, Y1, Z1], [X2, Y2, Z2]],
+  "radius": 1.5
+}
+```
+
+Entrena DQN con potencial sobre la ruta:
+
+```bash
+python -m fortress_rl.train_dqn_sb3 --total-timesteps 20000 \
+  --waypoints-file ruta/waypoints_seed_12345.json --tick-rate 40
+```
+
+Las coordenadas se usan solo en recompensa/métricas, nunca se agregan a la
+observación del agente. **No inventes waypoints interpolando entre spawn y meta**:
+deben estar dentro de corredores transitables y comprobarse en Minecraft. El
+runner informa checkpoints alcanzados y distancia a la meta para evaluar.
+
+### Curriculum por tramos
+
+Para enseñar primero la entrada final, después el desvío y por último toda la
+ruta desde el spawn, usa el curriculum verificado para la seed `54321`:
+
+```bash
+python -m fortress_rl.train_curriculum \
+  --algorithms ppo dqn --total-timesteps 200000 --tick-rate 40
+```
+
+El presupuesto es **por algoritmo** y se reparte en 25k, 50k y 125k pasos.
+PPO-SB3 y DQN-SB3 se ejecutan secuencialmente; cada etapa continúa los pesos de
+la anterior y reinicia su contador. En DQN también reinicia la agenda de
+exploración. El curriculum usa el mismo entorno, acciones y checkpoints
+verificados, sin incluir las coordenadas en la observación. `runs/` conserva
+configuración, modelos y métricas por algoritmo y etapa. El render reducido a
+`160x90` solo afecta al cliente visual: el agente recibe el vector local de
+bloques, no los píxeles.

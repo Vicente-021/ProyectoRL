@@ -21,6 +21,7 @@ dev = ["pytest"]
 fortress-random-baseline = "fortress_rl.baseline:main"
 fortress-train-ppo = "fortress_rl.train_ppo:main"
 fortress-train-dqn-sb3 = "fortress_rl.train_dqn_sb3:main"
+fortress-train-curriculum = "fortress_rl.train_curriculum:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -19,6 +19,7 @@ class PPOTrainingConfigTests(unittest.TestCase):
         self.assertEqual(args.total_timesteps, 100_000)
         self.assertEqual(args.gae_lambda, 0.95)
         self.assertEqual(args.image_size, (640, 360))
+        self.assertEqual(args.tick_rate, 20)
         self.assertFalse(args.hide_window)
         self.assertEqual(args.preview, train_ppo.os.name == "nt")
 
@@ -61,6 +62,8 @@ class PPOTrainingConfigTests(unittest.TestCase):
                 "6",
                 "--port",
                 "8024",
+                "--tick-rate",
+                "40",
             ]
         )
         marker = object()
@@ -78,6 +81,7 @@ class PPOTrainingConfigTests(unittest.TestCase):
             spawn_points=[SpawnPoint(1.0, 70.0, 2.0, yaw=90.0)],
             port=8024,
             image_size=(640, 360),
+            tick_rate=40,
             action_repeat=4,
             frame_stack=4,
             max_episode_steps=500,

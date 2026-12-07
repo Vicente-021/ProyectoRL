@@ -4,7 +4,12 @@ from unittest.mock import patch
 
 import numpy as np
 
-from fortress_rl.env import GoalBounds, NetherFortressEnv, SpawnPoint
+from fortress_rl.env import (
+    GoalBounds,
+    NetherFortressEnv,
+    SpawnPoint,
+    craftground_commands,
+)
 
 
 class FakeCraftGround:
@@ -90,6 +95,19 @@ class FakeCraftGround:
 
 
 class NetherFortressEnvTests(unittest.TestCase):
+    def test_tick_rate_commands_are_configurable_and_validated(self):
+        self.assertEqual(
+            craftground_commands(40),
+            [
+                "tick rate 40",
+                "difficulty peaceful",
+                "gamerule doMobSpawning false",
+            ],
+        )
+        for invalid in (0, 10_001, 20.0, True):
+            with self.subTest(tick_rate=invalid), self.assertRaises(ValueError):
+                craftground_commands(invalid)
+
     def make_env(self, **kwargs):
         base = FakeCraftGround()
         env = NetherFortressEnv(

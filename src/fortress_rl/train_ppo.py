@@ -16,8 +16,15 @@ from typing import Sequence
 
 import numpy as np
 
-from .env import GoalBounds, NetherFortressEnv, SpawnPoint, make_craftground_env
+from .env import (
+    GoalBounds,
+    NetherFortressEnv,
+    SpawnPoint,
+    craftground_commands,
+    make_craftground_env,
+)
 from .preview import make_craftground_preview_callback
+from .reward_shaping import WaypointPotentialReward
 
 
 # Pilot fortress documented in TODO.md. If the world seed changes, supply the
@@ -60,6 +67,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--port", type=int, default=8023)
     parser.add_argument(
+        "--tick-rate",
+        type=int,
+        default=20,
+        help="Target Minecraft TPS; benchmark higher values before long training.",
+    )
+    parser.add_argument(
         "--image-size",
         type=int,
         nargs=2,
@@ -87,6 +100,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--frame-stack", type=int, default=4)
     parser.add_argument("--max-episode-steps", type=int, default=500)
     parser.add_argument(
+        "--waypoints-file",
+        type=Path,
+        help="JSON de checkpoints transitables para shaping potencial por ruta.",
+    )
+    parser.add_argument("--waypoint-radius", type=float, default=1.5)
+    parser.add_argument(
         "--quiet-gradle",
         action="store_true",
         help="Oculta la salida de Gradle; por defecto se muestra el progreso de Minecraft.",
@@ -110,6 +129,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=0, help="Seed del algoritmo PPO.")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--checkpoint-freq", type=int, default=10_000)
+    parser.add_argument(
+        "--reset-num-timesteps",
+        action="store_true",
+        help="Al reanudar, reinicia el contador/exploración para una etapa de curriculum.",
+    )
     parser.add_argument(
         "--resume-from",
         type=Path,
@@ -150,10 +174,18 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         parser.error("--checkpoint-freq debe ser mayor que cero")
     if not 1 <= args.port <= 65_535:
         parser.error("--port debe estar entre 1 y 65535")
+    try:
+        craftground_commands(args.tick_rate)
+    except ValueError as error:
+        parser.error(str(error))
     if any(dimension < 64 for dimension in args.image_size):
         parser.error("Cada dimensión de --image-size debe ser al menos 64")
     if args.resume_from is not None and not args.resume_from.is_file():
         parser.error(f"No existe el checkpoint indicado: {args.resume_from}")
+    if args.waypoints_file is not None and not args.waypoints_file.is_file():
+        parser.error(f"No existe el archivo de waypoints: {args.waypoints_file}")
+    if not math.isfinite(args.waypoint_radius) or args.waypoint_radius <= 0:
+        parser.error("--waypoint-radius debe ser finito y mayor que cero")
 
     coordinates = (*args.spawn, args.yaw, *args.goal_min, *args.goal_max)
     if not all(math.isfinite(value) for value in coordinates):
@@ -176,6 +208,7 @@ def create_environment(args: argparse.Namespace) -> NetherFortressEnv:
         frame_stack=args.frame_stack,
         max_episode_steps=args.max_episode_steps,
         verbose_gradle=not args.quiet_gradle,
+        tick_rate=args.tick_rate,
     )
 
 
@@ -299,6 +332,7 @@ def train(args: argparse.Namespace) -> Path:
     try:
         from stable_baselines3 import PPO
         from stable_baselines3.common.callbacks import (
+            BaseCallback,
             CallbackList,
             CheckpointCallback,
         )
@@ -323,11 +357,64 @@ def train(args: argparse.Namespace) -> Path:
     checkpoint_dir = args.run_dir / "checkpoints"
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
+    waypoints = None
+    waypoint_radii = None
+    if args.waypoints_file is not None:
+        try:
+            waypoint_data = json.loads(
+                args.waypoints_file.read_text(encoding="utf-8")
+            )
+            raw_waypoints = waypoint_data["waypoints"]
+            if not isinstance(raw_waypoints, list) or not raw_waypoints:
+                raise ValueError("waypoints must be a non-empty list")
+            waypoints = tuple(
+                tuple(float(axis) for axis in point) for point in raw_waypoints
+            )
+            if any(
+                len(point) != 3
+                or not all(math.isfinite(axis) for axis in point)
+                for point in waypoints
+            ):
+                raise ValueError("each waypoint must be a finite [x, y, z]")
+            if "radius" in waypoint_data and args.waypoint_radius == 1.5:
+                args.waypoint_radius = float(waypoint_data["radius"])
+            if not math.isfinite(args.waypoint_radius) or args.waypoint_radius <= 0:
+                raise ValueError("radius must be finite and greater than zero")
+            if "waypoint_radii" in waypoint_data:
+                raw_radii = waypoint_data["waypoint_radii"]
+                if (
+                    not isinstance(raw_radii, list)
+                    or len(raw_radii) != len(waypoints)
+                ):
+                    raise ValueError("waypoint_radii must match the waypoint count")
+                waypoint_radii = tuple(float(radius) for radius in raw_radii)
+                if any(
+                    not math.isfinite(radius) or radius <= 0
+                    for radius in waypoint_radii
+                ):
+                    raise ValueError(
+                        "every waypoint radius must be finite and positive"
+                    )
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+            raise SystemExit(
+                "Waypoints JSON debe incluir waypoints finitos y radios positivos."
+            ) from error
+
     print(
         "Iniciando Minecraft/CraftGround "
         f"(seed del mundo: {args.world_seed}; puerto: {args.port})."
     )
-    environment = create_environment(args)
+    base_environment = create_environment(args)
+    environment = base_environment
+    if waypoints is not None:
+        environment = WaypointPotentialReward(
+            base_environment,
+            base_environment.goal_bounds,
+            waypoints,
+            gamma=args.gamma,
+            waypoint_radius=args.waypoint_radius,
+            waypoint_radii=waypoint_radii,
+        )
     try:
         monitored_environment = Monitor(
             environment,
@@ -366,11 +453,33 @@ def train(args: argparse.Namespace) -> Path:
             name_prefix="ppo_nether_fortress",
             verbose=1,
         )
+        class RouteProgressCallback(BaseCallback):
+            def __init__(self) -> None:
+                super().__init__(verbose=0)
+                self.episodes = 0
+
+            def _on_step(self) -> bool:
+                for info, done in zip(
+                    self.locals.get("infos", []), self.locals.get("dones", [])
+                ):
+                    if done:
+                        self.episodes += 1
+                        reached = int(info.get("waypoints_reached", 0))
+                        total = int(info.get("waypoints_total", 0))
+                        print(
+                            f"[progreso PPO] episodio={self.episodes} "
+                            f"waypoints={reached}/{total} "
+                            f"éxito={bool(info.get('is_success', False))}"
+                        )
+                return True
+
         callbacks = [checkpoint_callback]
+        if waypoints is not None:
+            callbacks.append(RouteProgressCallback())
         if args.preview:
             callbacks.append(
                 make_craftground_preview_callback(
-                    environment,
+                    base_environment,
                     "Minecraft 1.21 - Vista PPO (CraftGround)",
                 )
             )
@@ -381,6 +490,13 @@ def train(args: argparse.Namespace) -> Path:
             key: str(value) if isinstance(value, Path) else value
             for key, value in vars(args).items()
         }
+        config["reward_mode"] = (
+            "waypoint_potential_shaping" if waypoints is not None else "sparse_terminal"
+        )
+        if waypoints is not None:
+            config["waypoints"] = waypoints
+        if waypoint_radii is not None:
+            config["waypoint_radii"] = waypoint_radii
         config_path.write_text(json.dumps(config, indent=2), encoding="utf-8")
 
         print(
@@ -392,7 +508,9 @@ def train(args: argparse.Namespace) -> Path:
                 total_timesteps=args.total_timesteps,
                 callback=callback,
                 tb_log_name="ppo_nether_fortress",
-                reset_num_timesteps=args.resume_from is None,
+                reset_num_timesteps=(
+                    args.resume_from is None or args.reset_num_timesteps
+                ),
             )
         except KeyboardInterrupt:
             interrupted_path = args.run_dir / "ppo_nether_fortress_interrupted.zip"
@@ -405,7 +523,7 @@ def train(args: argparse.Namespace) -> Path:
         print(f"Métricas y checkpoints: {args.run_dir}")
         return model_path
     finally:
-        environment.close()
+        base_environment.close()
 
 
 def main(argv: Sequence[str] | None = None) -> None:

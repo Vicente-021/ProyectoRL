@@ -199,6 +199,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--episodes", type=int, default=5)
     parser.add_argument("--max-episode-steps", type=int, default=100)
     parser.add_argument("--port", type=int, default=8023)
+    parser.add_argument("--tick-rate", type=int, default=20)
     parser.add_argument("--image-size", type=int, default=64)
     parser.add_argument("--action-repeat", type=int, default=4)
     parser.add_argument("--frame-stack", type=int, default=4)
@@ -226,6 +227,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--episodes and --max-episode-steps must be >= 1")
     if args.image_size < 1 or args.action_repeat < 1 or args.frame_stack < 1:
         parser.error("--image-size, --action-repeat and --frame-stack must be >= 1")
+    if not 1 <= args.tick_rate <= 10_000:
+        parser.error("--tick-rate must be between 1 and 10000")
 
     spawn = SpawnPoint(*args.spawn, yaw=args.yaw)
     env = make_craftground_env(
@@ -237,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         action_repeat=args.action_repeat,
         frame_stack=args.frame_stack,
         max_episode_steps=args.max_episode_steps,
+        tick_rate=args.tick_rate,
     )
     result = run_random_baseline(
         env,
@@ -251,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
             "policy_seed": args.seed,
             "episodes": args.episodes,
             "max_episode_steps": args.max_episode_steps,
+            "tick_rate": args.tick_rate,
             "action_repeat": args.action_repeat,
             "frame_stack": args.frame_stack,
             "spawn": list(args.spawn),
