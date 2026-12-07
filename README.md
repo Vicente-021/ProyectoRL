@@ -220,6 +220,7 @@ PPO-SB3 y DQN-SB3 se ejecutan secuencialmente; cada etapa continúa los pesos de
 la anterior y reinicia su contador. En DQN también reinicia la agenda de
 exploración. El curriculum usa el mismo entorno, acciones y checkpoints
 verificados, sin incluir las coordenadas en la observación. `runs/` conserva
-configuración, modelos y métricas por algoritmo y etapa. El render reducido a
-`160x90` solo afecta al cliente visual: el agente recibe el vector local de
-bloques, no los píxeles.
+configuración, modelos y métricas por algoritmo y etapa. Por defecto se abre una
+vista PPO/DQN a `640x360`; `--no-preview --image-size 160 90` permite priorizar
+velocidad en corridas sin pantalla. La resolución solo afecta al cliente visual:
+el agente recibe el vector local de bloques, no los píxeles.

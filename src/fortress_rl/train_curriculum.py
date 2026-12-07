@@ -41,7 +41,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tick-rate", type=int, default=40)
     parser.add_argument("--port", type=int, default=8023)
     parser.add_argument(
-        "--image-size", type=int, nargs=2, default=(160, 90), metavar=("WIDTH", "HEIGHT")
+        "--image-size",
+        type=int,
+        nargs=2,
+        default=(640, 360),
+        metavar=("WIDTH", "HEIGHT"),
     )
     parser.add_argument("--action-repeat", type=int, default=4)
     parser.add_argument("--frame-stack", type=int, default=4)
@@ -52,8 +56,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--run-dir", type=Path)
     parser.add_argument(
         "--preview",
-        action="store_true",
-        help="Muestra además una ventana de vista previa del POV.",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Muestra la vista del POV (usa --no-preview para desactivarla).",
     )
     return parser
 

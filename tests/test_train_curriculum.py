@@ -5,6 +5,7 @@ from pathlib import Path
 from fortress_rl.train_curriculum import (
     DEFAULT_CURRICULUM,
     allocate_stage_steps,
+    build_parser,
     _validate_curriculum,
 )
 
@@ -30,6 +31,18 @@ class CurriculumBudgetTests(unittest.TestCase):
 
 
 class CurriculumConfigTests(unittest.TestCase):
+    def test_preview_and_readable_resolution_are_defaults(self):
+        args = build_parser().parse_args([])
+        self.assertTrue(args.preview)
+        self.assertEqual(args.image_size, (640, 360))
+
+    def test_preview_can_be_disabled_for_headless_runs(self):
+        args = build_parser().parse_args(
+            ["--no-preview", "--image-size", "160", "90"]
+        )
+        self.assertFalse(args.preview)
+        self.assertEqual(tuple(args.image_size), (160, 90))
+
     def test_seed_route_has_three_ordered_stages_with_matching_radii(self):
         config = json.loads(DEFAULT_CURRICULUM.read_text(encoding="utf-8"))
         validated = _validate_curriculum(config)
