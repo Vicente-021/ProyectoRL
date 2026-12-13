@@ -1,0 +1,200 @@
+{
+  "version": "1.0",
+  "status": "frozen",
+  "updated": "2026-12-12",
+  "environment": {
+    "minecraft_version": "1.21.0",
+    "craftground_version": "2.7.4",
+    "tick_rate": 40,
+    "action_repeat": 4,
+    "frame_stack": 4,
+    "max_episode_steps": 500,
+    "image_size": [160, 90],
+    "preview": false,
+    "quiet_gradle": true,
+    "device": "cpu"
+  },
+  "methods": {
+    "random": {
+      "runner": "fortress_rl.baseline",
+      "kind": "baseline",
+      "model_suffix": null
+    },
+    "dqn-own": {
+      "runner": "fortress_rl.train_dqn",
+      "kind": "off_policy",
+      "model_suffix": ".pt"
+    },
+    "dqn-sb3": {
+      "runner": "fortress_rl.train_dqn_sb3",
+      "kind": "off_policy",
+      "model_suffix": ".zip"
+    },
+    "ppo-sb3": {
+      "runner": "fortress_rl.train_ppo",
+      "kind": "on_policy",
+      "model_suffix": ".zip"
+    }
+  },
+  "worlds": {
+    "train": {
+      "seed": "54321",
+      "spawn": [-689.5, 74.0, -382.5],
+      "yaw": 180.0,
+      "goal_min": [-715.0, 62.0, -395.0],
+      "goal_max": [-703.0, 75.0, -383.0],
+      "curriculum": "configs/seed54321_curriculum.json",
+      "route": "configs/seed54321_route.json"
+    },
+    "validation": {
+      "seed": "12345",
+      "spawn": [95.5, 61.0, 736.5],
+      "yaw": 0.0,
+      "goal_min": [66.0, 55.0, 668.0],
+      "goal_max": [78.0, 68.0, 680.0]
+    },
+    "test": []
+  },
+  "pilot": {
+    "name": "pipeline_parity",
+    "algorithms": ["dqn-own", "dqn-sb3", "ppo-sb3"],
+    "world": "train",
+    "reward_mode": "waypoint_potential_shaping",
+    "total_timesteps": 20000,
+    "training_seeds": [0],
+    "evaluation_episodes": 10
+  },
+  "primary_comparison": {
+    "name": "curriculum_route",
+    "algorithms": ["dqn-own", "dqn-sb3", "ppo-sb3"],
+    "world": "train",
+    "reward_mode": "waypoint_potential_shaping",
+    "curriculum": "configs/seed54321_curriculum.json",
+    "stage_weights": [1, 2, 5],
+    "total_timesteps": 200000,
+    "training_seeds": [0],
+    "variance_training_seeds": [1, 2],
+    "evaluation_episodes_per_stage": 30
+  },
+  "reward_ablation": {
+    "name": "reward_mode",
+    "algorithm": "dqn-sb3",
+    "world": "train",
+    "route": "configs/seed54321_route.json",
+    "total_timesteps": 20000,
+    "training_seeds": [0],
+    "modes": [
+      "sparse_terminal",
+      "potential_distance_shaping",
+      "waypoint_potential_shaping"
+    ],
+    "evaluation_episodes": 30
+  },
+  "baseline": {
+    "algorithm": "random",
+    "world": "train",
+    "episodes": 30,
+    "max_episode_steps": 500,
+    "tick_rate": 40,
+    "image_size": 160,
+    "action_repeat": 4,
+    "frame_stack": 4,
+    "policy": "uniform"
+  },
+  "generalization": {
+    "enabled": false,
+    "reason": "Falta al menos una world seed de test verificada",
+    "world_seeds": [],
+    "evaluation_episodes": 30
+  },
+  "evaluation": {
+    "deterministic": true,
+    "use_base_environment": true,
+    "episodes_per_stage": 30,
+    "eval_seed_base": 10000,
+    "success_metric": "info.is_success",
+    "confidence_interval": "wilson_95",
+    "metrics": [
+      "success_rate",
+      "success_ci95",
+      "mean_steps_success",
+      "mean_steps_all",
+      "best_progress",
+      "mean_waypoints_reached",
+      "death_rate",
+      "timeout_rate",
+      "wall_seconds",
+      "decisions_per_second"
+    ]
+  },
+  "hyperparameters": {
+    "dqn": {
+      "hidden_sizes": [256, 256],
+      "learning_rate": 0.0001,
+      "gamma": 0.99,
+      "batch_size": 64,
+      "buffer_size": 50000,
+      "learning_starts": 1000,
+      "train_freq": 4,
+      "gradient_steps": 1,
+      "target_update_interval": 1000,
+      "exploration_fraction": 0.5,
+      "exploration_final_eps": 0.05,
+      "max_grad_norm": 10.0,
+      "target_update": "hard",
+      "loss": "huber"
+    },
+    "ppo": {
+      "learning_rate": 0.0003,
+      "n_steps": 1024,
+      "batch_size": 64,
+      "n_epochs": 10,
+      "gamma": 0.99,
+      "gae_lambda": 0.95,
+      "ent_coef": 0.01,
+      "net_arch": [256, 256]
+    },
+    "random": {
+      "policy": "uniform"
+    }
+  },
+  "reporting": {
+    "primary_metric": "evaluation.success_rate",
+    "secondary_metrics": [
+      "evaluation.success_steps",
+      "evaluation.best_progress",
+      "evaluation.waypoints_reached"
+    ],
+    "aggregate": "mean_across_training_seeds_with_std",
+    "include_training_time_metrics": false,
+    "per_stage_table": true,
+    "state_number_of_seeds_and_episodes": true
+  },
+  "gates": [
+    {
+      "id": "G0",
+      "criterion": "47+ tests pasan y el smoke del DQN propio funciona"
+    },
+    {
+      "id": "G1",
+      "criterion": "Pilot 20k: los tres algoritmos corren y registran métricas comparables"
+    },
+    {
+      "id": "G2",
+      "criterion": "Principal 200k: al menos un algoritmo obtiene éxito en ruta completa"
+    },
+    {
+      "id": "G3",
+      "criterion": "Modelos congelados y evaluados en validación"
+    },
+    {
+      "id": "G4",
+      "criterion": "Test evaluado una sola vez, sin reajustar"
+    }
+  ],
+  "compute_estimates": {
+    "decisions_per_second": [5.0, 10.0],
+    "seconds_per_20k": [2000, 4000],
+    "seconds_per_200k": [20000, 40000]
+  }
+}

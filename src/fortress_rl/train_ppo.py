@@ -23,6 +23,11 @@ from .env import (
     craftground_commands,
     make_craftground_env,
 )
+from .episode_logging import (
+    EpisodeLogger,
+    distance_to_goal,
+    make_episode_logger_callback,
+)
 from .preview import make_craftground_preview_callback
 from .reward_shaping import WaypointPotentialReward
 
@@ -404,6 +409,13 @@ def train(args: argparse.Namespace) -> Path:
         "Iniciando Minecraft/CraftGround "
         f"(seed del mundo: {args.world_seed}; puerto: {args.port})."
     )
+    initial_distance = distance_to_goal(
+        tuple(args.spawn), tuple(args.goal_min), tuple(args.goal_max)
+    )
+    episode_logger = EpisodeLogger(
+        args.run_dir / "episodes.jsonl",
+        append=args.resume_from is not None,
+    )
     base_environment = create_environment(args)
     environment = base_environment
     if waypoints is not None:
@@ -473,7 +485,19 @@ def train(args: argparse.Namespace) -> Path:
                         )
                 return True
 
-        callbacks = [checkpoint_callback]
+        callbacks = [
+            checkpoint_callback,
+            make_episode_logger_callback(
+                episode_logger,
+                algorithm="PPO-SB3",
+                initial_distance=initial_distance,
+                goal_min=tuple(args.goal_min),
+                goal_max=tuple(args.goal_max),
+                world_seed=str(args.world_seed),
+                training_seed=args.seed,
+                summary_path=args.run_dir / "summary.json",
+            ),
+        ]
         if waypoints is not None:
             callbacks.append(RouteProgressCallback())
         if args.preview:

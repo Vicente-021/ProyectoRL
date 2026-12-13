@@ -1,0 +1,164 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=2.1cm]{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+
+\definecolor{NetherRed}{RGB}{132,35,42}
+\definecolor{NetherGray}{RGB}{85,78,80}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em,itemsep=0.2em,topsep=0.2em}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Guion · Presentación 2}
+\fancyhead[R]{\small Aprendizaje por Refuerzo}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\slide}[3]{%
+  \subsection*{#1. #2 \hfill {\normalsize\color{NetherRed}#3}}%
+}
+\newcommand{\speaker}[1]{\textcolor{NetherGray}{\small Presenta: #1}\par}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries\color{NetherRed} Guion de presentación 2}\par
+  \vspace{0.3em}
+  {\Large Navegación con aprendizaje por refuerzo en una Nether Fortress}\par
+  \vspace{0.5em}
+  Vicente Hernández \quad · \quad Vicente Wiederhold\\
+  11 y 13 de noviembre de 2026
+\end{center}
+
+\vspace{0.4em}
+\textbf{Duración objetivo:} 9 minutos y 30 segundos. Las consultas (3 minutos)
+son aparte. El reparto de presentadores es una propuesta y pueden cambiarlo.
+
+\slide{1}{Portada}{0:15}
+\speaker{Vicente Hernández}
+Hola. Vamos a presentar el avance de nuestro proyecto de aprendizaje por
+refuerzo: entrenar un agente para navegar en una Nether Fortress, desde una
+entrada conocida hasta la lava well room. Mostraremos tanto los resultados como
+las limitaciones que encontramos.
+
+\slide{2}{Problema y objetivo}{0:50}
+\speaker{Vicente Hernández}
+El problema es que el agente debe recorrer una fortaleza generada proceduralmente
+y llegar a una sala específica. No le pedimos encontrar la fortaleza desde
+cualquier lugar del Nether: empieza en una entrada conocida.
+
+Lo formulamos como un problema parcialmente observable, porque el agente solo ve
+su entorno cercano y no recibe un mapa completo. La meta se define por una región
+de coordenadas: alcanzarla entrega una recompensa de más uno; morir o agotar el
+límite del episodio entrega cero. Las coordenadas de la meta se usan para calcular
+la recompensa, pero no forman parte de la observación que recibe la política.
+
+\slide{3}{Fortaleza piloto y configuración}{0:55}
+\speaker{Vicente Hernández}
+Para comprobar la factibilidad usamos Minecraft Java 1.21.0 con CraftGround y la
+seed 12345. Identificamos en los datos de estructura la lava well room y una
+entrada exterior. El spawn aprobado está en (95.5, 61, 736.5), mirando hacia el
+norte.
+
+La región objetivo es la caja entre (66, 55, 668) y (78, 68, 680). Este diagrama
+es conceptual y no está a escala: entre la entrada y la meta hay puentes y
+corredores, así que la distancia directa no describe necesariamente la ruta.
+Desactivamos los mobs y fijamos el tick rate en 20 para que los experimentos sean
+más estables.
+
+\slide{4}{Método: entorno, observación y acciones}{1:15}
+\speaker{Vicente Hernández}
+Implementamos un wrapper Gymnasium sobre CraftGround. La observación representa
+los bloques de una vecindad de tres por tres por tres, orientada respecto del
+jugador y codificada con one-hot. También incluye orientación y algunos estados
+del jugador, como si está en el suelo, en lava y su salud. Apilamos cuatro
+observaciones para dar algo de contexto temporal.
+
+El agente cuenta con seis acciones: avanzar, retroceder, desplazarse lateralmente
+y girar a izquierda o derecha. Cada macro dura cuatro ticks. Esta es una primera
+abstracción del control real, no necesariamente la definitiva. Aunque calibramos
+la duración y los giros, nos queda revisar si este diseño es el más útil para
+aprender navegación.
+
+\slide{5}{Factibilidad y baseline aleatorio}{1:00}
+\speaker{Vicente Hernández}
+Antes de entrenar, validamos el ciclo del entorno. Cuatro resets consecutivos
+regresaron al spawn correcto y el jugador quedó sobre el suelo. También
+comprobamos que, después de llegar a la meta o morir, se puede reiniciar y
+continuar otro episodio. El cierre ya no deja clientes de Minecraft abiertos.
+
+En el baseline aleatorio ejecutamos diez episodios: se realizaron 950 decisiones,
+no hubo éxitos, uno terminó en muerte al paso 50 y los otros nueve llegaron al
+límite de 100. El throughput fue de unas 4.92 decisiones por segundo en steady
+state. El primer arranque tomó cerca de 64 segundos. Es una medida de factibilidad,
+no una estimación de generalización.
+
+\newpage
+
+\slide{6}{Resultados actuales de aprendizaje}{1:40}
+\speaker{Vicente Wiederhold}
+Después probamos PPO y DQN de Stable-Baselines3. En el piloto DQN con recompensa
+dispersa, después de 19,571 pasos no hubo llegadas a la meta; la mejor reducción
+del proxy de distancia fue del 7 por ciento. Con shaping potencial, en 20 mil
+pasos tampoco hubo éxitos, aunque el proxy llegó a reducirse un 31 por ciento.
+
+PPO acumuló 103,569 pasos sin alcanzar la meta. También probamos una configuración
+ajustada durante 20,480 pasos y tampoco hubo éxito. Es importante aclarar que son
+pilotos en la misma seed, con presupuestos y configuraciones distintos; por eso
+no son una comparación pareada.
+
+Además, ese 31 por ciento se refiere a distancia euclidiana a la caja objetivo.
+No significa que el agente recorriera el 31 por ciento de la ruta, ni que
+estuviera cerca de completar una ruta transitable.
+
+\slide{7}{Aprendizajes y correcciones}{1:45}
+\speaker{Vicente Wiederhold}
+El aprendizaje principal hasta ahora es que logramos ejecutar el entorno y los
+algoritmos en Minecraft real, pero la recompensa terminal resultó demasiado
+escasa en estos pilotos: ningún algoritmo llegó a la meta.
+
+El shaping sí produjo una señal de progreso según el proxy, pero esa señal no se
+tradujo en éxito. Una posible explicación es que la distancia directa a la meta
+no refleja bien pasillos, desniveles y desvíos.
+
+Por eso queremos revisar tanto cómo definimos el progreso como el espacio de
+acciones. Los macros de cuatro ticks están calibrados, pero todavía debemos
+comparar si conviene mantenerlos, permitir duraciones variables o definir
+acciones de otra manera. Por ejemplo, el strafe evita cambiar la orientación,
+mientras que girar y avanzar cambia la dirección de marcha; queremos comprobar si
+ambas opciones aportan algo.
+
+También debemos comparar algoritmos con los mismos presupuestos y probar varias
+seeds. Por ahora, no afirmamos que el agente generalice.
+
+\slide{8}{Plan de trabajo}{1:15}
+\speaker{Vicente Wiederhold}
+Para las semanas restantes proponemos este reparto, sujeto a confirmación del
+grupo. Vicente Hernández implementaría el DQN propio y lo compararía con DQN de
+Stable-Baselines3 manteniendo iguales las condiciones. Vicente Wiederhold
+prepararía la división de seeds y la evaluación multi-seed, con tablas y curvas
+comparables.
+
+Ambos revisaríamos el espacio de acciones y la definición de avance en Minecraft
+real, además de completar las pruebas terminales de lava y timeout. Para la
+evaluación queremos separar las seeds en 70 por ciento para entrenamiento, 15
+para validación y 15 para prueba.
+
+\slide{9}{Conclusión}{0:35}
+\speaker{Vicente Wiederhold}
+En resumen, ya demostramos que el ciclo de navegación se puede ejecutar en
+Minecraft y que los runners de PPO y DQN funcionan. Pero todavía no hemos
+aprendido una política que alcance la meta.
+
+El siguiente paso no es solo entrenar durante más tiempo: también debemos revisar
+cómo representamos el movimiento y medimos el progreso, y luego evaluar de forma
+controlada en seeds reservadas. Muchas gracias. Quedamos atentos a sus preguntas.
+
+\end{document}

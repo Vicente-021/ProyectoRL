@@ -17,12 +17,15 @@ DEFAULT_CURRICULUM = PROJECT_ROOT / "configs" / "seed54321_curriculum.json"
 MODEL_NAMES = {
     "ppo": ("fortress_rl.train_ppo", "ppo_nether_fortress_final.zip"),
     "dqn": ("fortress_rl.train_dqn_sb3", "dqn_sb3_nether_fortress_final.zip"),
+    "dqn-own": ("fortress_rl.train_dqn", "dqn_nether_fortress_final.pt"),
 }
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Entrena PPO-SB3 y DQN-SB3 secuencialmente con curriculum."
+        description=(
+            "Entrena PPO-SB3, DQN-SB3 y el DQN propio secuencialmente con curriculum."
+        )
     )
     parser.add_argument("--curriculum", type=Path, default=DEFAULT_CURRICULUM)
     parser.add_argument(

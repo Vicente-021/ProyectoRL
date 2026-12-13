@@ -194,6 +194,12 @@ documentará como cambio experimental.
 El experimento #4 demuestra que nuestra implementación de DQN "reproduce" la
 referencia de la librería, lo que aporta rigor.
 
+El protocolo congelado (versión 1.0), con la matriz de comparación, presupuestos,
+seeds, métricas y reglas de evaluación, está en
+[`docs/protocolo_comparacion.md`](docs/protocolo_comparacion.md); la configuración
+machine-readable está en
+[`configs/comparison_protocol.json`](configs/comparison_protocol.json).
+
 ---
 
 ## 9. Evaluación

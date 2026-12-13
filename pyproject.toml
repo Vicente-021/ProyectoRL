@@ -14,14 +14,17 @@ dependencies = [
 
 [project.optional-dependencies]
 minecraft = ["craftground==2.7.4", "psutil>=5.9"]
-training = ["stable-baselines3>=2.4,<3", "tensorboard>=2.12"]
+training = ["stable-baselines3>=2.4,<3", "tensorboard>=2.12", "torch>=2.0"]
 dev = ["pytest"]
 
 [project.scripts]
 fortress-random-baseline = "fortress_rl.baseline:main"
 fortress-train-ppo = "fortress_rl.train_ppo:main"
+fortress-train-dqn = "fortress_rl.train_dqn:main"
 fortress-train-dqn-sb3 = "fortress_rl.train_dqn_sb3:main"
 fortress-train-curriculum = "fortress_rl.train_curriculum:main"
+fortress-summarize-runs = "fortress_rl.summarize_runs:main"
+fortress-plan-experiments = "fortress_rl.plan_experiments:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

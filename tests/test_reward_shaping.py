@@ -35,6 +35,18 @@ class PositionEnv(gym.Env):
         )
 
 
+class TerminalPositionEnv(PositionEnv):
+    def step(self, action):
+        self.position = (2.0, 64.0, 0.0)
+        return (
+            np.zeros(1, dtype=np.float32),
+            0.0,
+            True,
+            False,
+            {"position": self.position, "is_success": False},
+        )
+
+
 class PotentialDistanceRewardTests(unittest.TestCase):
     def test_progress_reward_uses_distance_but_leaves_observation_unchanged(self):
         env = PotentialDistanceReward(
@@ -80,6 +92,23 @@ class WaypointPotentialRewardTests(unittest.TestCase):
         self.assertEqual(info["waypoints_reached"], 1)
         self.assertEqual(info["waypoints_total"], 1)
         self.assertEqual(info["reward_terminal"], 0.0)
+
+    def test_terminal_failure_uses_the_absorbing_zero_potential(self):
+        env = WaypointPotentialReward(
+            TerminalPositionEnv(),
+            GoalBounds((10, 64, 0), (10, 64, 0)),
+            [(5, 64, 0)],
+            gamma=0.9,
+            scale=0.5,
+            waypoint_radius=1.0,
+        )
+        env.reset()
+        _, _, terminated, _, info = env.step(0)
+
+        # Start potential: -(4 remaining to waypoint + 5 to goal) = -9.
+        # A terminal state has potential 0, so the shaping is 0.5 * 9 = 4.5.
+        self.assertTrue(terminated)
+        self.assertAlmostEqual(info["reward_shaping"], 4.5)
 
     def test_rejects_empty_or_non_finite_routes(self):
         for points in ([], [(1.0, float("nan"), 2.0)]):

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fortress_rl.train_curriculum import (
     DEFAULT_CURRICULUM,
+    _build_stage_command,
     allocate_stage_steps,
     build_parser,
     _validate_curriculum,
@@ -54,6 +55,48 @@ class CurriculumConfigTests(unittest.TestCase):
             [len(stage["waypoints"]) for stage in validated["stages"]],
             [1, 4, 7],
         )
+
+    def test_curriculum_accepts_the_own_dqn_algorithm(self):
+        args = build_parser().parse_args(["--algorithms", "dqn-own"])
+
+        self.assertEqual(args.algorithms, ["dqn-own"])
+
+    def test_builds_a_rerunnable_command_for_the_own_dqn(self):
+        curriculum = json.loads(DEFAULT_CURRICULUM.read_text(encoding="utf-8"))
+        args = build_parser().parse_args(["--algorithms", "dqn-own"])
+        stage = curriculum["stages"][0]
+
+        command = _build_stage_command(
+            "dqn-own",
+            args,
+            curriculum,
+            stage,
+            25_000,
+            Path("waypoints.json"),
+            Path("run"),
+            None,
+        )
+
+        self.assertIn("fortress_rl.train_dqn", command)
+        self.assertIn("--waypoints-file", command)
+        self.assertIn("--total-timesteps", command)
+        self.assertIn("25000", command)
+        self.assertIn("--run-dir", command)
+        self.assertNotIn("--resume-from", command)
+        self.assertNotIn("--reset-num-timesteps", command)
+
+        resumed = _build_stage_command(
+            "dqn-own",
+            args,
+            curriculum,
+            stage,
+            25_000,
+            Path("waypoints.json"),
+            Path("run"),
+            Path("previous.pt"),
+        )
+        self.assertIn("--resume-from", resumed)
+        self.assertIn("--reset-num-timesteps", resumed)
 
     def test_rejects_stage_with_mismatched_waypoint_radii(self):
         config = json.loads(DEFAULT_CURRICULUM.read_text(encoding="utf-8"))

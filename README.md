@@ -4,6 +4,25 @@ Agente de RL para navegar desde una entrada conocida de una Nether Fortress
 hacia la lava well room. El entorno principal es Minecraft Java 1.21.0 mediante
 CraftGround; el simulador propio se reserva como respaldo.
 
+El diseño experimental congelado está en
+[`docs/protocolo_comparacion.md`](docs/protocolo_comparacion.md) y sus parámetros
+machine-readable en
+[`configs/comparison_protocol.json`](configs/comparison_protocol.json). La
+comparación principal es DQN propio vs DQN-SB3 vs PPO-SB3 bajo el mismo
+curriculum de ruta, con evaluación determinista por etapa.
+
+Puedes validar el protocolo y generar los comandos exactos sin ejecutar nada:
+
+```bash
+python -m fortress_rl.plan_experiments --check
+python -m fortress_rl.plan_experiments --format shell \
+  --output plans/experimentos.sh
+python -m fortress_rl.plan_experiments --phase primary --format shell
+```
+
+El planner no instala dependencias ni lanza Minecraft; solo genera las fases
+`pilot`, `primary`, `variance`, `ablation` y `baseline` del protocolo.
+
 ## Wrapper inicial
 
 El wrapper `fortress_rl.NetherFortressEnv` convierte CraftGround en un entorno
@@ -224,3 +243,77 @@ configuración, modelos y métricas por algoritmo y etapa. Por defecto se abre u
 vista PPO/DQN a `640x360`; `--no-preview --image-size 160 90` permite priorizar
 velocidad en corridas sin pantalla. La resolución solo afecta al cliente visual:
 el agente recibe el vector local de bloques, no los píxeles.
+
+El DQN propio también se puede usar en el curriculum:
+
+```bash
+python -m fortress_rl.train_curriculum \
+  --algorithms dqn-own --total-timesteps 200000 --tick-rate 40
+```
+
+## DQN propio en PyTorch
+
+`src/fortress_rl/dqn.py` implementa un DQN compacto e independiente de
+Stable-Baselines3: replay buffer, red objetivo con actualización dura,
+exploración epsilon-greedy, pérdida Huber, recorte de gradiente, checkpoints y
+reanudación. El runner `fortress_rl.train_dqn` comparte el mismo entorno,
+observación, acciones y wrappers de recompensa que los runners de SB3, de modo
+que la comparación solo cambia la implementación del algoritmo.
+
+```bash
+python -m fortress_rl.train_dqn --total-timesteps 20000
+```
+
+La ablación con shaping por distancia y el entrenamiento con ruta usan los
+mismos flags que el DQN de SB3:
+
+```bash
+python -m fortress_rl.train_dqn --total-timesteps 20000 --reward-shaping
+
+python -m fortress_rl.train_dqn --total-timesteps 20000 \
+  --waypoints-file configs/seed54321_route.json \
+  --world-seed 54321 --spawn -689.5 74 -382.5 --yaw 180 \
+  --goal-min -715 62 -395 --goal-max -703 75 -383
+```
+
+Los checkpoints son archivos `.pt` (no `.zip` de SB3) y se guardan bajo
+`runs/dqn_own_<fecha>/checkpoints/`; `--resume-from` acepta uno de esos archivos
+y `--reset-num-timesteps` reinicia contador y exploración para una etapa de
+curriculum. Cada ejecución escribe `config.json`, `episodes.jsonl`,
+`summary.json` y, salvo `--no-tensorboard`, curvas en `tensorboard/`. La opción
+`--hidden-sizes 256 256` permite cambiar la arquitectura del MLP.
+
+## Logs y resumen de runs
+
+PPO-SB3, DQN-SB3 y el DQN propio escriben el mismo archivo
+`runs/<run>/episodes.jsonl`, con una línea por episodio y los campos:
+`algorithm`, `world_seed`, `training_seed`, `episode`, `steps`, `return`,
+`terminal_reward`, `shaping_reward`, `success`, `failure_reason`, `progress`,
+`waypoints_reached`, `waypoints_total` y `epsilon`. Al terminar, cada runner
+escribe también `summary.json` con el agregado de episodios.
+
+Para convertir todos los runs en una tabla común:
+
+```bash
+python -m fortress_rl.summarize_runs runs/ \
+  --output results/run_summary.csv
+```
+
+Para la tabla multi-seed del protocolo, agrega por algoritmo, etapa, world seed
+y fuente:
+
+```bash
+python -m fortress_rl.summarize_runs runs/ --aggregate \
+  --output results/run_summary_aggregate.csv
+```
+
+La tabla agregada incluye `n_runs`, `training_seeds`, éxito agrupado, intervalo
+de Wilson y media ± desviación de retorno, pasos, progreso y checkpoints. Con
+una sola training seed, `success_rate_std` queda en 0 y `n_runs` deja explícita
+la limitación.
+
+El comando también está disponible como `fortress-summarize-runs`. Si un run
+antiguo no tiene `episodes.jsonl`, el resumidor lee `monitor`/`monitor.csv` de
+SB3 como respaldo, aunque en ese caso faltan checkpoints y progreso.
+`results/` está ignorado por Git; para versionar tablas pequeñas usa
+`git add -f` o una excepción en `.gitignore`.

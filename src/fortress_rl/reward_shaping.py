@@ -221,7 +221,10 @@ class WaypointPotentialReward(gym.Wrapper):
         next_potential = -self._remaining_route_distance(
             position, self._next_waypoint
         )
-        if info.get("is_success", False):
+        if terminated:
+            # All terminal states are absorbing for the potential calculation.
+            # This includes failures, so the terminal potential must be zero for
+            # the shaping to remain policy-invariant.
             next_potential = 0.0
         shaping_reward = self.scale * (
             self.gamma * next_potential - self._potential

@@ -56,6 +56,9 @@ Integrantes: Vicente Hernández y Vicente Wiederhold
   frame stacking en la fortaleza real.
 - [ ] Refinar la calibración en varias zonas de la fortaleza y probar escaleras,
   colisiones y desplazamiento seguro; los valores actuales son piloto.
+- [ ] Revisar el diseño del espacio de acciones para Minecraft real: comparar el
+  macro fijo actual con duraciones/avance variables y definir una medida de progreso
+  ligada a la ruta transitable, no solo a distancia euclidiana.
 - [ ] Verificar muerte por lava y timeout dentro de CraftGround (la muerte normal
   y el reset posterior ya se comprobaron).
 - [x] Medición CraftGround: 10 episodios, límite 100 decisiones (950 ejecutadas);
@@ -82,9 +85,13 @@ Integrantes: Vicente Hernández y Vicente Wiederhold
 - [x] Confirmar factibilidad de pilotos directos en CraftGround: se ejecutaron
   más de 100k pasos acumulados de PPO; el throughput (~4.92 decisiones/s steady
   state) es suficiente para pilotos, aunque limita experimentos largos.
-- [ ] Implementar DQN propio en PyTorch.
+- [x] Implementar DQN propio en PyTorch (`src/fortress_rl/dqn.py`,
+  `fortress_rl.train_dqn`): replay buffer, red objetivo, epsilon-greedy,
+  checkpoints reanudables y TensorBoard opcional.
 - [x] Implementar runner PPO de Stable-Baselines3 sobre CraftGround, con checkpoints.
 - [x] Preparar runner piloto DQN de Stable-Baselines3 con medición de progreso.
+- [ ] Ejecutar el DQN propio con la misma configuración, seed y presupuesto que
+  el DQN de SB3, y comparar curvas y tasa de éxito.
 - [x] Ejecutar piloto DQN SB3 sparse (19,571 pasos, seed `12345`): 0 éxitos,
   mejor reducción de distancia a la meta 7% (proxy, no ruta real).
 - [x] Probar DQN SB3 con shaping potencial (20k pasos, seed `12345`): 0 éxitos,
@@ -113,6 +120,18 @@ Integrantes: Vicente Hernández y Vicente Wiederhold
 - [x] Implementar curriculum común para PPO-SB3 y DQN-SB3: entrada final (25k),
   desvío desde checkpoint 3 (50k), ruta completa desde spawn (125k); las
   coordenadas quedan fuera de la observación.
+- [x] Definir protocolo de comparación congelado
+  (`docs/protocolo_comparacion.md`, `configs/comparison_protocol.json`):
+  comparación principal 200k curriculum, 30 episodios de evaluación por etapa,
+  seeds de entrenamiento/validación/test separadas.
+- [x] Implementar logging común de episodios (`episodes.jsonl`, `summary.json`)
+  para PPO-SB3, DQN-SB3 y DQN propio, y resumidor
+  `fortress-summarize-runs` que también lee `monitor.csv` de SB3.
+- [x] Agregación multi-seed en el resumidor: media ± desviación, `n_runs`,
+  training seeds, éxito agrupado e intervalo de Wilson.
+- [x] Planner de experimentos (`fortress-plan-experiments`): valida el protocolo
+  y genera los comandos de pilot, primary, varianza, ablación y baseline sin
+  ejecutar Minecraft.
 - [ ] (En curso) Ejecutar el curriculum con 200k pasos por algoritmo,
   secuencialmente, manteniendo el mismo mundo, observaciones y acciones.
 - [ ] Preparar coordenadas verificadas de fortress/entrada/lava well room para

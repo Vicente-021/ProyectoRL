@@ -5,3 +5,11 @@ py_log.csv
 results/
 runs/
 *.egg-info/
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.snm
+*.toc

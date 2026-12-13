@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Sequence
 
 from .env import GoalBounds, NetherFortressEnv, SpawnPoint, craftground_commands
+from .episode_logging import EpisodeLogger, make_episode_logger_callback
 from .preview import make_craftground_preview_callback
 from .reward_shaping import PotentialDistanceReward, WaypointPotentialReward
 from .train_ppo import (
@@ -225,6 +226,10 @@ def train(args: argparse.Namespace) -> Path:
         tuple(args.spawn), tuple(args.goal_min), tuple(args.goal_max)
     )
     waypoint_total = len(waypoints) if waypoints is not None else 0
+    episode_logger = EpisodeLogger(
+        args.run_dir / "episodes.jsonl",
+        append=args.resume_from is not None,
+    )
 
     class RouteProgressCallback(BaseCallback):
         """Track privileged distance-to-goal for evaluation only, not policy input."""
@@ -349,6 +354,19 @@ def train(args: argparse.Namespace) -> Path:
                 verbose=1,
             ),
             RouteProgressCallback(),
+            make_episode_logger_callback(
+                episode_logger,
+                algorithm="DQN-SB3",
+                initial_distance=initial_distance,
+                goal_min=tuple(args.goal_min),
+                goal_max=tuple(args.goal_max),
+                world_seed=str(args.world_seed),
+                training_seed=args.seed,
+                summary_path=args.run_dir / "summary.json",
+                epsilon_getter=lambda model: getattr(
+                    model, "exploration_rate", None
+                ),
+            ),
         ]
         if args.preview:
             callbacks.append(
