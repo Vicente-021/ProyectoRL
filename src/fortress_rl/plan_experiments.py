@@ -260,6 +260,11 @@ def _numbers(values: Iterable[Any]) -> list[str]:
     return [str(value) for value in values]
 
 
+def _portable_path(path: Path) -> str:
+    """Render generated command paths identically on Windows and POSIX."""
+    return path.as_posix()
+
+
 def _world(protocol: dict[str, Any], name: str) -> dict[str, Any]:
     return protocol["worlds"][name]
 
@@ -325,7 +330,7 @@ def _pilot_commands(
                 "--waypoints-file",
                 str(world["route"]),
                 "--run-dir",
-                str(run_root / name),
+                _portable_path(run_root / name),
             ]
             commands.append(
                 PlannedCommand(
@@ -380,7 +385,7 @@ def _primary_command(
         "--device",
         str(environment.get("device", "cpu")),
         "--run-dir",
-        str(run_root / name),
+        _portable_path(run_root / name),
         "--no-preview",
     ]
     notes = (
@@ -436,7 +441,7 @@ def _ablation_commands(
                 "--seed",
                 str(seed),
                 "--run-dir",
-                str(run_root / name),
+                _portable_path(run_root / name),
             ]
             if mode == "potential_distance_shaping":
                 command.append("--reward-shaping")
@@ -496,7 +501,7 @@ def _baseline_command(
         "--seed",
         "0",
         "--output",
-        str(results_root / f"random_w{world['seed']}.json"),
+        _portable_path(results_root / f"random_w{world['seed']}.json"),
     ]
     return PlannedCommand(
         phase="baseline",
