@@ -132,6 +132,8 @@ Integrantes: Vicente Hernández y Vicente Wiederhold
 - [x] Planner de experimentos (`fortress-plan-experiments`): valida el protocolo
   y genera los comandos de pilot, primary, varianza, ablación y baseline sin
   ejecutar Minecraft.
+- [x] Documentar instalación Windows/Linux (`docs/instalacion.md`),
+  `environment.yml`, `scripts/preflight.py` y CI multiplataforma de tests.
 - [ ] (En curso) Ejecutar el curriculum con 200k pasos por algoritmo,
   secuencialmente, manteniendo el mismo mundo, observaciones y acciones.
 - [ ] Preparar coordenadas verificadas de fortress/entrada/lava well room para

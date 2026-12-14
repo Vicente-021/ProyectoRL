@@ -23,6 +23,29 @@ python -m fortress_rl.plan_experiments --phase primary --format shell
 El planner no instala dependencias ni lanza Minecraft; solo genera las fases
 `pilot`, `primary`, `variance`, `ablation` y `baseline` del protocolo.
 
+## Instalación
+
+La guía completa para **Windows y Linux** está en
+[`docs/instalacion.md`](docs/instalacion.md). Incluye:
+
+- crear el entorno Conda desde [`environment.yml`](environment.yml),
+- JDK 21, CMake, compilador C++ y librerías nativas,
+- PyTorch CPU y `pip install -e ".[minecraft,training]"`,
+- verificación con `python scripts/preflight.py`,
+- ejecución con o sin pantalla,
+- problemas comunes.
+
+Resumen mínimo, desde la raíz del repo:
+
+```bash
+conda env create -f environment.yml
+conda activate craftground-mc121
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -e ".[minecraft,training]"
+python scripts/preflight.py
+python -m unittest discover -s tests -v
+```
+
 ## Wrapper inicial
 
 El wrapper `fortress_rl.NetherFortressEnv` convierte CraftGround en un entorno
@@ -105,7 +128,8 @@ priorizar throughput.
 En Windows, usar Miniforge/Conda con Python 3.11, JDK 21 y las bibliotecas
 nativas necesarias. CraftGround compila su módulo C++ al primer arranque; se
 requieren Visual Studio con las herramientas de C++ y CMake 4.2 o superior
-(Visual Studio 18 necesita CMake 4.2+).
+(Visual Studio 18 necesita CMake 4.2+). La guía completa para Windows y Linux
+está en [`docs/instalacion.md`](docs/instalacion.md); resumen para Windows:
 
 ```bash
 conda create -n craftground-mc121 python=3.11 -y
