@@ -1,0 +1,11 @@
+name: craftground-mc121
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - openjdk=21
+  - cmake>=4.2
+  - glew
+  - libpng
+  - libzlib
+  - pip

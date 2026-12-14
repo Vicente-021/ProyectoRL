@@ -2,10 +2,12 @@
 
 **Para:** agente de IA que operará la máquina de entrenamiento  
 **Proyecto:** Navegación RL en Nether Fortress con Minecraft Java 1.21.0 + CraftGround  
-**Repo:** `git@github.com:Vicente-021/ProyectoRL.git`  
-**Rama:** `main`  
-**Baseline de código de este handoff:** commit `957d643`  
-**Documento:** este archivo se agregó en un commit posterior, solo de documentación.
+- **Repo:** `git@github.com:Vicente-021/ProyectoRL.git`
+- **Rama:** `main`
+- **Baseline de código de este handoff:** commit `957d643`
+- **Instalación:** [`docs/instalacion.md`](instalacion.md) (Windows y Linux)
+- **Verificación rápida:** `python scripts/preflight.py`
+- **Documento:** este archivo se agregó en un commit posterior, solo de documentación.
 
 Tu tarea es **ejecutar y reportar**, no rediseñar el protocolo. Si algo no coincide con este documento, detente y reporta antes de gastar horas de cómputo.
 
@@ -115,6 +117,13 @@ Requisitos:
 - PyTorch CPU (o CUDA si está disponible, pero el protocolo fija `cpu`).
 - Stable-Baselines3 `>=2.4,<3`.
 - `tensorboard` y `psutil`.
+
+La guía de instalación completa, con Windows y Linux, está en
+[`docs/instalacion.md`](instalacion.md). El resumen de verificación es:
+
+```bash
+python scripts/preflight.py
+```
 
 ### 2.3 Tests y protocolo
 
