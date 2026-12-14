@@ -52,19 +52,19 @@ El último estado conocido antes de este trabajo era `769efe3` (“Show curricul
 - `pyproject.toml` agrega `torch` a `training` y los entry points `fortress-train-dqn`, `fortress-summarize-runs`, `fortress-plan-experiments`.
 - README/TODO/RESUMEN actualizados.
 
-**Suite actual:** 79 tests unitarios, sin SB3 ni Minecraft.
+**Suite actual:** 83 tests unitarios, sin SB3 ni Minecraft.
 
 ---
 
 ## 1. Estado experimental actual
 
 - El protocolo principal está congelado.
-- El DQN propio está implementado pero **no entrenado**.
-- Las corridas 200k de PPO-SB3 y DQN-SB3 existen solo como tabla de entrenamiento en una captura; **sus `config.json`, `monitor` y modelos no están en el repo**.
-- La evaluación determinista por tramos **aún no está implementada**.
+- El primary de 200k se completó localmente para DQN propio, DQN-SB3 y PPO-SB3;
+  sus artefactos viven en `runs/primary/w54321_t0/` y no se versionan.
+- La evaluación determinista por etapas ya está implementada en
+  `fortress_rl.evaluate_curriculum`; falta ejecutar 30 episodios por etapa/modelo.
 - No existe una world seed de test verificada.
 - Por tanto:
-  - no uses la tabla de la captura como resultado final,
   - no afirmes generalización,
   - no compares PPO sparse contra DQN con shaping como si fuera pareado.
 
@@ -134,7 +134,7 @@ python -m fortress_rl.plan_experiments --check
 
 Esperado:
 
-- 79 tests OK (o más si el repo avanzó).
+- 83 tests OK (o más si el repo avanzó).
 - `Protocolo válido: configs/comparison_protocol.json`.
 
 ### 2.4 Generar el plan
@@ -144,10 +144,11 @@ python -m fortress_rl.plan_experiments --format shell \
   --output plans/experimentos.sh
 ```
 
-El plan completo tiene 10 comandos:
+El plan completo tiene 11 comandos:
 
 - 3 pilot
 - 1 primary (seed 0)
+- 1 evaluation (30 episodios deterministas por etapa/modelo)
 - 2 variance (seeds 1 y 2)
 - 3 ablation
 - 1 baseline
@@ -392,17 +393,25 @@ Antes de evaluar en test:
 - Registra el commit exacto y las versiones.
 - No sobrescribas esos artefactos.
 
-La herramienta automática de congelamiento aún no está implementada; hazlo manualmente por ahora.
+El evaluador copia modelos, configs y waypoints a `artifacts/frozen/<run>/`,
+calcula SHA256 y registra el commit antes de evaluar. El directorio congelado no
+se sobrescribe.
 
 ### 8.3 Evaluación
 
-La evaluación determinista por tramos aún no está implementada. Debe cumplir:
+La evaluación determinista por etapas se ejecuta después de pasar G2:
 
 - Política determinista.
 - Entorno base sin shaping.
 - 30 episodios por etapa/modelo.
 - Seeds de evaluación fijas.
 - JSON con éxito, IC95, pasos, progreso, checkpoints, muertes y timeouts.
+
+Ejecuta el comando generado por:
+
+```bash
+python -m fortress_rl.plan_experiments --phase evaluation --format shell
+```
 
 No hay world seed de test; no se puede afirmar generalización.
 

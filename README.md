@@ -341,3 +341,22 @@ antiguo no tiene `episodes.jsonl`, el resumidor lee `monitor`/`monitor.csv` de
 SB3 como respaldo, aunque en ese caso faltan checkpoints y progreso.
 `results/` está ignorado por Git; para versionar tablas pequeñas usa
 `git add -f` o una excepción en `.gitignore`.
+
+## Evaluación determinista por etapas
+
+Después de congelar los modelos primarios, evalúalos sin reward shaping sobre
+30 episodios por etapa y algoritmo:
+
+```bash
+python -m fortress_rl.evaluate_curriculum \
+  --protocol configs/comparison_protocol.json \
+  --runs-root runs/primary/w54321_t0 \
+  --frozen-dir artifacts/frozen/primary_w54321_t0 \
+  --output results/evaluation_w54321_t0.json
+```
+
+El evaluador copia modelos, configs y waypoints congelados y registra sus
+SHA256 antes de ejecutar. El JSON contiene tasa de éxito con IC95%, pasos,
+progreso, waypoints, muertes, caídas, timeouts y throughput. Las coordenadas de
+la ruta solo se usan para métricas; no se agregan a la observación. El comando
+también está disponible como `fortress-evaluate-curriculum`.

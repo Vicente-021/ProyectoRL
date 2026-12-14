@@ -4,6 +4,7 @@ __pycache__/
 py_log.csv
 results/
 runs/
+artifacts/frozen/
 *.egg-info/
 *.aux
 *.fdb_latexmk

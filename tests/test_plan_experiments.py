@@ -29,6 +29,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(len(phases["variance"]), 2)
         self.assertEqual(len(phases["ablation"]), 3)
         self.assertEqual(len(phases["baseline"]), 1)
+        self.assertEqual(len(phases["evaluation"]), 1)
         self.assertEqual(self.plan["protocol_version"], "1.0")
 
     def test_primary_command_uses_curriculum_and_mapped_algorithms(self):
@@ -96,6 +97,18 @@ class PlannerTests(unittest.TestCase):
         self.assertIn("160", command)
         self.assertIn("results/random_w54321.json", command)
 
+    def test_evaluation_command_uses_frozen_primary_models_and_protocol_seeds(self):
+        command = self.plan["phases"]["evaluation"][0]["command"]
+
+        self.assertIn("fortress_rl.evaluate_curriculum", command)
+        protocol_path = command[command.index("--protocol") + 1]
+        self.assertEqual(protocol_path, "configs/comparison_protocol.json")
+        self.assertIn("runs/primary/w54321_t0", command)
+        self.assertIn("artifacts/frozen/primary_w54321_t0", command)
+        self.assertIn("results/evaluation_w54321_t0.json", command)
+        self.assertIn("30", command)
+        self.assertIn("10000", command)
+
     def test_shell_output_is_a_script_with_all_phases(self):
         script = render_shell(self.plan)
 
@@ -103,8 +116,9 @@ class PlannerTests(unittest.TestCase):
         self.assertIn("set -euo pipefail", script)
         self.assertIn("# === primary ===", script)
         self.assertIn("fortress_rl.train_curriculum", script)
+        self.assertIn("fortress_rl.evaluate_curriculum", script)
         self.assertIn("fortress_rl.baseline", script)
-        self.assertIn("# SKIP evaluation", script)
+        self.assertIn("# SKIP generalization", script)
 
     def test_json_output_round_trips(self):
         payload = json.loads(render_json(self.plan))
@@ -137,6 +151,17 @@ class PlannerTests(unittest.TestCase):
             main(["--check"])
 
         self.assertIn("Protocolo válido", output.getvalue())
+
+    def test_shell_file_is_written_with_lf_for_bash(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            output_path = Path(directory) / "experimentos.sh"
+            main(["--output", str(output_path), "--format", "shell"])
+            payload = output_path.read_bytes()
+
+        self.assertNotIn(b"\r\n", payload)
+        self.assertIn(b"fortress_rl.evaluate_curriculum", payload)
 
 
 if __name__ == "__main__":

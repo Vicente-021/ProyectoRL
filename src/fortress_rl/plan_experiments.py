@@ -265,6 +265,14 @@ def _portable_path(path: Path) -> str:
     return path.as_posix()
 
 
+def _portable_project_path(path: str | Path) -> str:
+    path = Path(path)
+    try:
+        return path.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
 def _world(protocol: dict[str, Any], name: str) -> dict[str, Any]:
     return protocol["worlds"][name]
 
@@ -514,10 +522,59 @@ def _baseline_command(
     )
 
 
+def _evaluation_commands(
+    protocol: dict[str, Any],
+    *,
+    protocol_path: str | Path,
+    run_root: Path,
+    results_root: Path,
+) -> list[PlannedCommand]:
+    primary = protocol["primary_comparison"]
+    world = _world(protocol, primary["world"])
+    evaluation = protocol["evaluation"]
+    commands: list[PlannedCommand] = []
+    for seed in primary["training_seeds"]:
+        name = f"evaluation/w{world['seed']}_t{seed}"
+        command = [
+            "python",
+            "-m",
+            "fortress_rl.evaluate_curriculum",
+            "--protocol",
+            _portable_project_path(protocol_path),
+            "--runs-root",
+            _portable_path(run_root / f"primary/w{world['seed']}_t{seed}"),
+            "--frozen-dir",
+            _portable_path(
+                Path("artifacts/frozen") / f"primary_w{world['seed']}_t{seed}"
+            ),
+            "--output",
+            _portable_path(
+                results_root / f"evaluation_w{world['seed']}_t{seed}.json"
+            ),
+            "--episodes-per-stage",
+            str(evaluation["episodes_per_stage"]),
+            "--seed-base",
+            str(evaluation["eval_seed_base"]),
+        ]
+        commands.append(
+            PlannedCommand(
+                phase="evaluation",
+                name=name,
+                command=tuple(command),
+                notes=(
+                    "Política determinista en entorno base sin shaping.",
+                    "Congela modelos y configs con SHA256 antes de evaluar.",
+                ),
+            )
+        )
+    return commands
+
+
 def build_plan(
     protocol: dict[str, Any],
     *,
     project_root: str | Path = PROJECT_ROOT,
+    protocol_path: str | Path = Path("configs/comparison_protocol.json"),
     run_root: str | Path = Path("runs"),
     results_root: str | Path = Path("results"),
     phases: Sequence[str] | None = None,
@@ -528,7 +585,7 @@ def build_plan(
     results_root = Path(results_root)
     requested = set(
         phases
-        or ("pilot", "primary", "variance", "ablation", "baseline")
+        or ("pilot", "primary", "evaluation", "variance", "ablation", "baseline")
     )
 
     planned: dict[str, list[PlannedCommand]] = {}
@@ -540,6 +597,13 @@ def build_plan(
             phase="primary",
             seeds=protocol["primary_comparison"]["training_seeds"],
             run_root=run_root,
+        )
+    if "evaluation" in requested:
+        planned["evaluation"] = _evaluation_commands(
+            protocol,
+            protocol_path=protocol_path,
+            run_root=run_root,
+            results_root=results_root,
         )
     if "variance" in requested:
         variance_seeds = protocol["primary_comparison"].get(
@@ -556,12 +620,7 @@ def build_plan(
     if "baseline" in requested:
         planned["baseline"] = [_baseline_command(protocol, results_root=results_root)]
 
-    skipped = [
-        {
-            "phase": "evaluation",
-            "reason": "El evaluador determinista por tramos aún no está implementado.",
-        }
-    ]
+    skipped = []
     generalization = protocol.get("generalization", {})
     if not generalization.get("enabled", False):
         skipped.append(
@@ -633,7 +692,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", type=Path)
     parser.add_argument(
         "--phase",
-        choices=("all", "pilot", "primary", "variance", "ablation", "baseline"),
+        choices=(
+            "all",
+            "pilot",
+            "primary",
+            "evaluation",
+            "variance",
+            "ablation",
+            "baseline",
+        ),
         default="all",
     )
     parser.add_argument("--run-root", type=Path, default=Path("runs"))
@@ -659,6 +726,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         plan = build_plan(
             protocol,
             project_root=PROJECT_ROOT,
+            protocol_path=args.protocol,
             run_root=args.run_root,
             results_root=args.results_root,
             phases=phases,
@@ -671,7 +739,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         sys.stdout.write(output)
     else:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(output, encoding="utf-8")
+        args.output.write_text(output, encoding="utf-8", newline="\n")
         print(f"Plan escrito en: {args.output}")
 
 
