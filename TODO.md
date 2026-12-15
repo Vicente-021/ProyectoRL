@@ -101,6 +101,9 @@ Integrantes: Vicente Hernández y Vicente Wiederhold
 - [x] Probar PPO ajustado (20,480 pasos; `gamma=0.995`, `gae_lambda=0.98`,
   `ent_coef=0.03`, `learning_rate=1e-4`): 0 éxitos con recompensa sparse.
 - [x] Probar reward shaping potencial como ablación separada.
+- [x] Ejecutar ablación DQN-SB3 de 20k por modo en seed `54321`: sparse 0/117,
+  distancia 0/71, waypoints 1/41; ver `docs/resultados_ablacion_recompensa.md`.
+  El preview se activó por solicitud y se mantuvo el vector de observación.
 - [x] Implementar wrapper de potencial con sub-metas ordenadas por una ruta
   transitable conocida.
 - [ ] Extraer/verificar waypoints de corredores para la seed piloto antes de
