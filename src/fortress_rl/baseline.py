@@ -1,10 +1,8 @@
-"""Reproducible uniform-random baseline and CraftGround benchmark runner."""
-
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict, dataclass
 import json
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from statistics import fmean
 from time import perf_counter
