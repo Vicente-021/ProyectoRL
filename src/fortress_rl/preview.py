@@ -7,6 +7,20 @@ from typing import Any
 import numpy as np
 
 
+def scale_preview_frame(frame: np.ndarray) -> np.ndarray:
+    """Upscale small POV captures for display only; never changes policy input."""
+    height, width = frame.shape[:2]
+    scale = min(640 / width, 360 / height)
+    if scale <= 1:
+        return frame
+
+    from PIL import Image
+
+    target_size = (round(width * scale), round(height * scale))
+    resampling = getattr(Image, "Resampling", Image).NEAREST
+    return np.asarray(Image.fromarray(frame).resize(target_size, resampling))
+
+
 class CraftGroundPreview:
     """Small Tk window that displays the latest CraftGround POV frame.
 
@@ -61,6 +75,7 @@ class CraftGroundPreview:
         if frame.shape[-1] == 4:
             frame = frame[..., :3]
         frame = np.clip(frame, 0, 255).astype(np.uint8, copy=False)
+        frame = scale_preview_frame(frame)
         self._photo = self._image_tk.PhotoImage(self._Image.fromarray(frame))
         try:
             self.label.configure(image=self._photo, text="")

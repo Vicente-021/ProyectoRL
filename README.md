@@ -266,7 +266,8 @@ verificados, sin incluir las coordenadas en la observación. `runs/` conserva
 configuración, modelos y métricas por algoritmo y etapa. Por defecto se abre una
 vista PPO/DQN a `640x360`; `--no-preview --image-size 160 90` permite priorizar
 velocidad en corridas sin pantalla. La resolución solo afecta al cliente visual:
-el agente recibe el vector local de bloques, no los píxeles.
+el agente recibe el vector local de bloques, no los píxeles. La vista previa
+amplía capturas pequeñas hasta 640×360 únicamente para mostrarlas.
 
 El DQN propio también se puede usar en el curriculum:
 
