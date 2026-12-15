@@ -1,0 +1,276 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=2.1cm]{geometry}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+
+\definecolor{NetherRed}{RGB}{132,35,42}
+\definecolor{NetherGray}{RGB}{85,78,80}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em,itemsep=0.2em,topsep=0.2em}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Guion · Presentación final}
+\fancyhead[R]{\small Aprendizaje por Refuerzo}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\slide}[3]{%
+  \subsection*{#1. #2 \hfill {\normalsize\color{NetherRed}#3}}%
+}
+\newcommand{\speaker}[1]{\textcolor{NetherGray}{\small Presenta: #1}\par}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries\color{NetherRed} Guion de presentación final}\par
+  \vspace{0.3em}
+  {\Large Navegación con aprendizaje por refuerzo en una Nether Fortress}\par
+  \vspace{0.5em}
+  Vicente Hernández \quad · \quad Vicente Wiederhold\\
+  Presentación final \,|\, diciembre de 2026
+\end{center}
+
+\vspace{0.4em}
+\textbf{Duración objetivo:} 11 minutos y 40 segundos. Las preguntas (2--3
+minutos) son aparte. El reparto de presentadores es una propuesta y puede
+ajustarse. Las diapositivas de backup están después del cierre.
+
+\slide{1}{Portada}{0:15}
+\speaker{Vicente Hernández}
+Buenos días. Vamos a presentar el resultado final de nuestro proyecto:
+navegación con aprendizaje por refuerzo en una Nether Fortress, comparando un
+DQN propio, DQN de Stable-Baselines3 y PPO en Minecraft real. Mostraremos qué
+funcionó, qué no y cuáles son las limitaciones.
+
+\slide{2}{Problema y objetivo}{0:45}
+\speaker{Vicente Hernández}
+El problema es navegar desde una entrada exterior conocida de una fortaleza
+hasta la lava well room. Minecraft genera la fortaleza proceduralmente, así que
+el agente debe orientarse en pasillos y desniveles. Lo formulamos como un POMDP:
+solo recibe información local, no un mapa ni coordenadas de la meta.
+
+El éxito es entrar en la región objetivo (caja alineada a los ejes) de la lava
+well room y entrega recompensa terminal $+1$; morir o agotar el límite de pasos
+entrega cero. Las coordenadas de la meta se usan para recompensa y evaluación,
+pero nunca como observación de la política. Los mobs están desactivados, así que
+no hay combate.
+
+\slide{3}{Entorno y configuración}{0:35}
+\speaker{Vicente Hernández}
+Usamos Minecraft Java 1.21.0 con CraftGround 2.7.4, y la world seed 54321. El
+spawn de la ruta completa está en $(-689.5, 74, -382.5)$ mirando al norte, y la
+meta es la caja objetivo entre $(-715, 62, -395)$ y $(-703, 75, -383)$. La ruta
+tiene siete waypoints extraídos del NBT y verificados físicamente en Minecraft;
+no son puntos interpolados en línea recta. Todo corre en CPU con tick rate 40 y
+un máximo de 500 decisiones por episodio.
+
+\slide{4}{Interfaz del agente}{0:50}
+\speaker{Vicente Hernández}
+La observación es una vecindad de bloques $3\times3\times3$ codificada one-hot,
+más orientación, suelo, lava y salud. Cada frame tiene 248 features y con frame
+stack de 4 la política recibe 992. La observación no incluye mapa, coordenadas
+de la meta ni etiquetas de sala.
+
+Las acciones son seis macros: avanzar, retroceder, strafe izquierda/derecha y
+girar izquierda/derecha, aplicadas durante 4 ticks. En un giro, la cámara cambia
+en el primer tick y luego hay no-op. No incluimos salto en esta versión. El éxito
+entrega $+1$ terminal; muerte o timeout entregan cero. El shaping por waypoints
+se usa solo en entrenamiento; la evaluación usa el entorno base sin shaping. La
+meta se usa para recompensa y evaluación, pero nunca como observación.
+
+\slide{5}{Métodos y protocolo de comparación}{1:05}
+\speaker{Vicente Wiederhold}
+Comparamos cuatro métodos: política aleatoria como baseline, DQN propio en
+PyTorch, DQN de Stable-Baselines3 como referencia de la misma familia, y PPO de
+Stable-Baselines3 como otra familia.
+
+La comparación es pareada: mismo mundo, misma observación, mismas acciones,
+misma recompensa y 200.000 pasos por algoritmo, con training seed 0. Los tres
+algoritmos de aprendizaje usan el mismo currículum de tres etapas: 25.000 pasos
+para entrada final, 50.000 para el desvío y 125.000 para la ruta completa. El
+shaping por waypoints es el mismo para todos, y las coordenadas nunca se agregan
+a la observación.
+
+La evaluación es determinista: 30 episodios por etapa y modelo, en el entorno
+base sin shaping, con semillas fijas e intervalos de Wilson. No tenemos una world
+seed de test reservada, así que no vamos a afirmar generalización.
+
+\slide{6}{DQN propio: implementación en PyTorch}{0:50}
+\speaker{Vicente Hernández}
+El DQN propio es una implementación compacta en PyTorch, independiente de
+Stable-Baselines3. Usa un MLP de 256 por 256, un replay buffer de 50.000
+transiciones, red objetivo con actualización dura cada 1.000 updates, Adam con
+learning rate $10^{-4}$, pérdida Huber y recorte de gradiente.
+
+La exploración es epsilon-greedy lineal de 1 a 0.05 durante la mitad de los
+pasos, con 1.000 pasos iniciales de calentamiento y una actualización cada 4
+pasos. Guarda checkpoints con optimizador y RNG, y permite reanudar. En
+evaluación usa la acción determinista argmax. La paridad con DQN-SB3 es
+deliberada: mismos hiperparámetros, arquitectura, entorno y seed; la única
+diferencia es la implementación. Lo validamos con un bandit, tests de save/load,
+un entorno falso de integración y un smoke real de 32 pasos.
+
+\slide{7}{Curriculum y reward shaping por ruta}{0:50}
+\speaker{Vicente Wiederhold}
+El currículum divide el problema en tres etapas sobre el mismo mundo. Primero
+entrenamos la entrada final, que está cerca de la meta y tiene un waypoint.
+Después el desvío desde el checkpoint 3, con cuatro waypoints. Finalmente la ruta
+completa desde el spawn exterior, con siete waypoints. Cada etapa continúa los
+pesos de la anterior y reinicia contador y exploración; la recompensa terminal
+$+1$ se conserva.
+
+El shaping es potencial basado en la distancia restante por la ruta:
+$\Phi(s)=-d_{\text{restante}}(s)$, y la recompensa auxiliar es
+$0.05(\gamma\Phi(s')-\Phi(s))$. En estados terminales el potencial se anula.
+Los waypoints tienen radios entre 0.6 y 1.5 bloques y fueron verificados en
+Minecraft. Las coordenadas de la ruta solo se usan en la recompensa y en las
+métricas; la observación de la política no cambia.
+
+\slide{8}{Resultados de entrenamiento: 200k por algoritmo}{1:05}
+\speaker{Vicente Hernández}
+Esta tabla muestra los éxitos durante entrenamiento con 200.000 pasos por
+algoritmo. Cada celda es episodios exitosos sobre episodios terminados, con la
+tasa entre paréntesis. La política es estocástica durante el entrenamiento.
+
+Los tres algoritmos aprenden muy bien la entrada final: DQN propio 99,19\%,
+DQN-SB3 97,56\% y PPO 99,53\%. En el desvío todos bajan: 1,98\%, 7,14\% y 7,55\%.
+En la ruta completa la diferencia es clara: DQN propio logra 1 éxito de 819
+episodios, DQN-SB3 ninguno de 451, y PPO logra 13 de 268, un 4,85\%, con 7 de 7
+waypoints alcanzados. PPO es el único con éxitos repetidos en la ruta completa
+durante entrenamiento. El baseline aleatorio, con 30 episodios de 500
+decisiones, obtuvo 0 éxitos, 299,8 pasos medios y 10,04 decisiones por segundo.
+
+\slide{9}{Evaluación determinista por etapa}{1:05}
+\speaker{Vicente Wiederhold}
+Ahora vemos la evaluación determinista: 30 episodios por etapa y modelo, sin
+shaping, con acciones argmax. DQN propio obtiene 30 de 30 en la entrada final;
+DQN-SB3 obtiene 16 de 30; PPO no obtiene ninguno en la entrada final. En el
+desvío y en la ruta completa los tres algoritmos obtienen 0 de 30.
+
+En ruta completa, los 90 episodios terminan por timeout: 30 de 30 en cada
+algoritmo. El mejor progreso en ruta completa es 59,2\% para DQN-SB3, 0,1\% para
+DQN propio y 0\% para PPO. El éxito de PPO durante entrenamiento no se reproduce
+con su política determinista.
+
+Hay una precisión importante: esta corrida de evaluación usa el modelo final de
+ruta completa desde cada spawn, no el modelo específico entrenado para cada
+etapa. La evaluación con el modelo por etapa está pendiente de cerrar; por eso
+todavía no afirmamos una comparación definitiva por etapa. Y no hay seed de test
+reservada, así que no afirmamos generalización.
+
+\slide{10}{Análisis: qué aprendió cada método y qué falta}{1:30}
+\speaker{Vicente Hernández}
+¿Qué funciona? El currículum enseña bien la entrada final: DQN propio obtiene
+30 de 30 determinista y 99,19\% en entrenamiento. El shaping por waypoints permite
+progreso real y llegadas: PPO consigue 13 de 268 en ruta completa y 7 de 7
+waypoints. La ablación también sugiere que el potencial por ruta es más útil que
+sparse o la distancia euclidiana.
+
+La brecha principal está entre entrenamiento y evaluación determinista. PPO
+pasa de 4,85\% de éxito en entrenamiento a 0 de 30 en ruta completa; DQN propio
+pasa de 0,12\% a 0 de 30, y DQN-SB3 de 0\% a 0 de 30. Parte de la explicación es
+metodológica: el entrenamiento muestrea acciones, mientras que la evaluación
+toma el argmax. Además, la corrida actual evalúa el modelo final desde los tres
+spawns. La primera línea de diagnóstico es comparar el modelo específico de cada
+etapa, determinista contra estocástico, y el checkpoint final contra el mejor
+checkpoint. No requiere reentrenar, solo evaluación y revisión de artefactos.
+
+¿Por qué la ruta completa sigue siendo difícil? Porque el problema es un POMDP
+con observación local $3\times3\times3$, un macro fijo de 4 ticks, sin salto,
+horizonte de 500 decisiones y recompensa escasa. Además, el presupuesto es
+limitado: 200.000 pasos por algoritmo equivalen a unas 6 a 11 horas por corrida
+a 5 a 10 decisiones por segundo en CPU.
+
+\slide{11}{Ablación de recompensa: DQN-SB3, 20k pasos}{1:05}
+\speaker{Vicente Wiederhold}
+La ablación compara tres funciones de recompensa durante 20.000 pasos con
+DQN-SB3, en el mismo mundo y con la misma seed: sparse terminal, potencial por
+distancia y potencial por waypoints.
+
+Con sparse terminal hay 117 episodios, 0 éxitos, 69,8\% de mejor progreso y sólo
+8,5\% de progreso medio; además hay 102 muertes. Con potencial por distancia hay
+71 episodios, 0 éxitos, 90,4\% de mejor progreso y 28,6\% de progreso medio, con
+53 muertes. Con potencial por waypoints hay 41 episodios, 1 éxito, 2,44\%, 100\%
+de mejor progreso, 51,4\% de progreso medio, 6 de 7 waypoints y sólo 2 muertes.
+
+La lectura es que el shaping aumenta el progreso y reduce las muertes. La
+distancia euclidiana alcanza 90,4\% de mejor progreso pero 0 de 7 waypoints:
+puede premiar acercarse a través de paredes o lava. El potencial por ruta es el
+más alineado con el camino transitable, aunque sólo obtiene un éxito en 41
+episodios, con un intervalo de confianza de 0,43 a 12,60\%. Es una señal
+prometedora, no evidencia concluyente de superioridad estadística. Son datos de
+entrenamiento con política estocástica, no evaluación determinista.
+
+\slide{12}{Limitaciones y validez}{0:45}
+\speaker{Vicente Hernández}
+Las limitaciones principales son cuatro: una sola world seed, una sola training
+seed, ninguna seed de test reservada, y una evaluación determinista que todavía
+usa el modelo final de ruta completa desde cada spawn. La ablación tiene un solo
+éxito y una sola seed, así que es preliminar.
+
+En el entorno, la observación local $3\times3\times3$ no ve el corredor completo;
+usamos seis macros fijas de 4 ticks, sin salto y sin RGB. El throughput es de 5 a
+10 decisiones por segundo en CPU, así que 200.000 pasos cuestan entre 6 y 11
+horas por algoritmo. Por todo esto no afirmamos que un algoritmo sea superior en
+general ni que el agente generalice a fortalezas no vistas; es un pilot
+controlado en un mundo real y verificable.
+
+\slide{13}{Conclusiones y trabajo futuro}{0:50}
+\speaker{Vicente Wiederhold}
+Construimos un pipeline completo de RL en Minecraft real con CraftGround,
+incluyendo DQN propio en PyTorch, DQN-SB3 y PPO-SB3 comparados bajo el mismo
+protocolo, un currículum de tres etapas, evaluación determinista, ablación de
+recompensas, tests y documentación reproducible.
+
+El hallazgo principal es que el currículum y el shaping por ruta producen
+progreso y éxitos durante entrenamiento; PPO alcanza 4,85\% en ruta completa, pero
+la política determinista no completa la ruta. La brecha entrenamiento--argmax y
+la evaluación por modelo de etapa son el siguiente foco.
+
+Como trabajo futuro, cerraríamos la evaluación por modelo de etapa y comparar
+determinista contra estocástico; evaluaríamos en seeds reservadas y mediríamos
+varianza; ampliaríamos la observación y las acciones con una ventana mayor,
+salto, macro variable o RGB/CNN; y usaríamos más presupuesto de entrenamiento y
+búsqueda de hiperparámetros.
+
+\slide{14}{Cierre}{0:10}
+\speaker{Ambos}
+Gracias. ¿Preguntas? El código, el protocolo y las diapositivas de backup están
+en el repositorio; podemos compartir en pantalla cualquier archivo.
+
+\section*{Preguntas: diapositivas de backup}
+\begin{itemize}
+  \item \textbf{Código:} wrapper/observación, DQN propio, currículum y shaping.
+  \item \textbf{Protocolo:} comparación principal, evaluación congelada y comandos.
+  \item \textbf{Mapa del repositorio:} archivo por archivo.
+  \item \textbf{FAQ:} método, shaping, por qué PPO 0/30, generalización, coste.
+\end{itemize}
+
+\section*{Reparto de presentadores}
+\begin{center}
+\begin{tabular}{@{}clc@{}}
+\textbf{Slide} & \textbf{Tema} & \textbf{Presenta} \\
+\hline
+1--4 & Portada, problema, entorno, interfaz & Vicente Hernández \\
+5 & Métodos y protocolo & Vicente Wiederhold \\
+6 & DQN propio & Vicente Hernández \\
+7 & Curriculum y shaping & Vicente Wiederhold \\
+8 & Entrenamiento 200k & Vicente Hernández \\
+9 & Evaluación determinista & Vicente Wiederhold \\
+10 & Análisis & Vicente Hernández \\
+11 & Ablación de recompensa & Vicente Wiederhold \\
+12 & Limitaciones & Vicente Hernández \\
+13 & Conclusiones y futuro & Vicente Wiederhold \\
+14 & Cierre y preguntas & Ambos \\
+\end{tabular}
+\end{center}
+
+\end{document}
