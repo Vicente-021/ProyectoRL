@@ -61,8 +61,9 @@ El último estado conocido antes de este trabajo era `769efe3` (“Show curricul
 - El protocolo principal está congelado.
 - El primary de 200k se completó localmente para DQN propio, DQN-SB3 y PPO-SB3;
   sus artefactos viven en `runs/primary/w54321_t0/` y no se versionan.
-- La evaluación determinista por etapas ya está implementada en
-  `fortress_rl.evaluate_curriculum`; falta ejecutar 30 episodios por etapa/modelo.
+- La evaluación determinista por etapas está implementada y ejecutada: 30
+  episodios por etapa/modelo en la seed de entrenamiento `54321`.
+- En ruta completa la evaluación determinista dio 0/30 para los tres algoritmos.
 - No existe una world seed de test verificada.
 - Por tanto:
   - no afirmes generalización,
@@ -399,7 +400,7 @@ se sobrescribe.
 
 ### 8.3 Evaluación
 
-La evaluación determinista por etapas se ejecuta después de pasar G2:
+La evaluación determinista por etapas se ejecutó en la world seed de entrenamiento:
 
 - Política determinista.
 - Entorno base sin shaping.
@@ -407,13 +408,15 @@ La evaluación determinista por etapas se ejecuta después de pasar G2:
 - Seeds de evaluación fijas.
 - JSON con éxito, IC95, pasos, progreso, checkpoints, muertes y timeouts.
 
-Ejecuta el comando generado por:
+Los resultados y el manifiesto están en `results/evaluation_w54321_t0.json` y
+`artifacts/frozen/primary_w54321_t0/`. Para repetir sin sobrescribirlos, genera
+un nuevo `--output` y `--frozen-dir` con el comando del planner:
 
 ```bash
 python -m fortress_rl.plan_experiments --phase evaluation --format shell
 ```
 
-No hay world seed de test; no se puede afirmar generalización.
+No hay world seed de test; esta evaluación no permite afirmar generalización.
 
 ---
 

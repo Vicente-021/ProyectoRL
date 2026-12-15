@@ -90,8 +90,8 @@ Integrantes: Vicente Hernández y Vicente Wiederhold
   checkpoints reanudables y TensorBoard opcional.
 - [x] Implementar runner PPO de Stable-Baselines3 sobre CraftGround, con checkpoints.
 - [x] Preparar runner piloto DQN de Stable-Baselines3 con medición de progreso.
-- [ ] Ejecutar el DQN propio con la misma configuración, seed y presupuesto que
-  el DQN de SB3, y comparar curvas y tasa de éxito.
+- [x] Comparar DQN propio con DQN-SB3 y PPO-SB3 en el primary de 200k por
+  algoritmo, misma seed, entorno, acciones y curriculum.
 - [x] Ejecutar piloto DQN SB3 sparse (19,571 pasos, seed `12345`): 0 éxitos,
   mejor reducción de distancia a la meta 7% (proxy, no ruta real).
 - [x] Probar DQN SB3 con shaping potencial (20k pasos, seed `12345`): 0 éxitos,
@@ -117,7 +117,7 @@ Integrantes: Vicente Hernández y Vicente Wiederhold
   completó la ruta.
 - [x] Ablación de radios específicos en el giro final (`0.6` y `0.8` bloques):
   10k pasos adicionales, 0 éxitos y máximo 6/7 checkpoints; sin mejora observable.
-- [x] Implementar curriculum común para PPO-SB3 y DQN-SB3: entrada final (25k),
+- [x] Implementar curriculum común para los tres algoritmos: entrada final (25k),
   desvío desde checkpoint 3 (50k), ruta completa desde spawn (125k); las
   coordenadas quedan fuera de la observación.
 - [x] Definir protocolo de comparación congelado
@@ -130,24 +130,30 @@ Integrantes: Vicente Hernández y Vicente Wiederhold
 - [x] Agregación multi-seed en el resumidor: media ± desviación, `n_runs`,
   training seeds, éxito agrupado e intervalo de Wilson.
 - [x] Planner de experimentos (`fortress-plan-experiments`): valida el protocolo
-  y genera los comandos de pilot, primary, varianza, ablación y baseline sin
-  ejecutar Minecraft.
+  y genera los comandos de pilot, primary, evaluación, varianza, ablación y
+  baseline sin ejecutar Minecraft.
 - [x] Documentar instalación Windows/Linux (`docs/instalacion.md`),
   `environment.yml`, `scripts/preflight.py` y CI multiplataforma de tests.
-- [ ] (En curso) Ejecutar el curriculum con 200k pasos por algoritmo,
-  secuencialmente, manteniendo el mismo mundo, observaciones y acciones.
+- [x] Ejecutar primary con 200k pasos por algoritmo: full route PPO 13/268
+  (4,85%), DQN propio 1/819 (0,12%), DQN-SB3 0/451; ver reporte de resultados.
+- [x] Implementar y ejecutar evaluación determinista por etapa (30 episodios,
+  entorno base): entrada final DQN propio 30/30, DQN-SB3 16/30, PPO 0/30;
+  desvío y ruta completa 0/30 para los tres.
+- [ ] Evaluar en una world seed de validación/test verificada y congelar modelos
+  antes de afirmar generalización.
 - [ ] Preparar coordenadas verificadas de fortress/entrada/lava well room para
   al menos una segunda seed antes de entrenar o reportar generalización.
-- [ ] Ejecutar DQN de SB3 como referencia para validar el DQN propio.
-- [ ] Mantener iguales observación, acciones, presupuesto de interacciones y seeds.
-- [ ] Evaluar tasa de éxito, pasos a la meta, variabilidad, curvas de aprendizaje y
-  generalización en seeds reservadas.
+- [x] Ejecutar DQN-SB3 como referencia pareada al DQN propio.
+- [x] Mantener iguales observación, acciones, presupuesto de interacciones y seed
+  en el primary.
+- [x] Evaluar por etapa tasas de éxito, IC95, pasos, progreso, waypoints, muertes
+  y timeouts; generalización en seeds reservadas sigue pendiente.
 - [ ] Si hace falta, implementar simulador Gymnasium compacto como respaldo.
 - [ ] Documentar resultados, limitaciones y reproducibilidad.
 
 ## Pendiente para continuar
 
-La seed, el AABB de lava well room y el spawn piloto están identificados y
-aprobados. El ciclo terminal→reset se verificó para éxito y muerte; los runners
-PPO/DQN y los primeros pilotos ya están hechos. Faltan evaluación multi-seed,
-validación del DQN propio y pruebas terminales de lava/timeout.
+La seed `54321`, el AABB de lava well room y la ruta verificable están fijados.
+El primary y la evaluación determinista por etapas se completaron; no hubo éxitos
+deterministas en ruta completa. Falta validar en seeds reservadas antes de
+generalizar y ampliar el análisis de variabilidad.

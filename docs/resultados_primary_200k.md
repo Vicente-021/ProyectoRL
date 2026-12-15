@@ -36,20 +36,42 @@ Intervalos Wilson del 95% para la tasa de éxito de entrenamiento:
 - DQN-SB3: 0/451, 0% (IC95%: 0–0,84%).
 - PPO-SB3: 13/268, 4,85% (IC95%: 2,86–8,12%).
 
+## Evaluación determinista por etapas
+
+30 episodios por modelo y tramo, en entorno base sin shaping, con acciones
+deterministas. El intervalo es Wilson al 95%; `WP` indica waypoints medios
+(máximo por episodio). `Timeout` cuenta episodios truncados a 500 pasos.
+
+| Algoritmo | Tramo | Éxitos (IC95%) | Pasos éxito / media | Mejor progreso | WP medio (máx.) | Muerte / caída / timeout |
+|---|---|---:|---:|---:|---:|---:|
+| DQN propio | Entrada final | 30/30 (100%; 88,6–100%) | 96 / 96,0 | 100% | 1,00 (1) | 0 / 0 / 0 |
+| DQN propio | Desvío | 0/30 (0%; 0–11,4%) | — / 500,0 | 0% | 0,97 (1) | 0 / 0 / 30 |
+| DQN propio | Ruta completa | 0/30 (0%; 0–11,4%) | — / 500,0 | 0,1% | 0,00 (0) | 0 / 0 / 30 |
+| DQN-SB3 | Entrada final | 16/30 (53,3%; 36,1–69,8%) | 6,1 / 236,6 | 100% | 0,47 (1) | 0 / 0 / 14 |
+| DQN-SB3 | Desvío | 0/30 (0%; 0–11,4%) | — / 500,0 | 43,4% | 0,10 (1) | 0 / 0 / 30 |
+| DQN-SB3 | Ruta completa | 0/30 (0%; 0–11,4%) | — / 500,0 | 59,2% | 1,00 (1) | 0 / 0 / 30 |
+| PPO-SB3 | Entrada final | 0/30 (0%; 0–11,4%) | — / 500,0 | 1,3% | 0,00 (0) | 0 / 0 / 30 |
+| PPO-SB3 | Desvío | 0/30 (0%; 0–11,4%) | — / 500,0 | 13,3% | 1,00 (1) | 0 / 0 / 30 |
+| PPO-SB3 | Ruta completa | 0/30 (0%; 0–11,4%) | — / 500,0 | 0% | 0,00 (0) | 0 / 0 / 30 |
+
 ## Interpretación y límites
 
 - La entrada final se aprendió bien desde los spawns cercanos, pero esa
-  habilidad se transfirió poco a la ruta desde el spawn original.
+  habilidad se transfirió poco a la ruta desde el spawn original. La evaluación
+  determinista no encontró éxitos en la ruta completa para ninguno de los tres
+  modelos.
 - PPO-SB3 obtuvo la señal más clara y fue el único con éxito repetido en la
-  etapa de ruta completa; la política aún falla en la gran mayoría de episodios.
+  etapa de ruta completa durante entrenamiento; esto no se reprodujo al evaluar
+  su política determinista.
 - El baseline aleatorio anterior fue 0/30 éxitos (299,8 pasos medios,
   10,04 decisiones/s de interacción).
-- Estos son datos de entrenamiento en la seed `54321`, no evaluación
-  independiente ni generalización. La evaluación determinista de 30 episodios
-  por etapa/modelo y las seeds de test siguen pendientes.
+- La evaluación usa 30 semillas de episodio fijas pero mantiene la misma world
+  seed `54321`; no mide generalización a otras fortalezas/seeds.
 
 ## Artefactos
 
 Los modelos, checkpoints y logs originales permanecen localmente en
 `runs/primary/w54321_t0/`; los CSV/JSON agregados están bajo `results/`.
-No se versionan aquí, siguiendo las instrucciones de la máquina de entrenamiento.
+La evaluación está en `results/evaluation_w54321_t0.json` y el manifiesto con
+hashes en `artifacts/frozen/primary_w54321_t0/`. Estos artefactos no se
+versionan, siguiendo las instrucciones de la máquina de entrenamiento.
