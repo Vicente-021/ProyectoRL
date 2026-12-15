@@ -26,8 +26,8 @@ from .env import GoalBounds, SpawnPoint, make_craftground_env
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PROTOCOL = PROJECT_ROOT / "configs" / "comparison_protocol.json"
 DEFAULT_RUNS_ROOT = PROJECT_ROOT / "runs" / "primary" / "w54321_t0"
-DEFAULT_FROZEN_DIR = PROJECT_ROOT / "artifacts" / "frozen" / "primary_w54321_t0"
-DEFAULT_OUTPUT = PROJECT_ROOT / "results" / "primary_evaluation_w54321_t0.json"
+DEFAULT_FROZEN_DIR = PROJECT_ROOT / "artifacts" / "frozen" / "primary_stage_w54321_t0"
+DEFAULT_OUTPUT = PROJECT_ROOT / "results" / "primary_stage_evaluation_w54321_t0.json"
 MODEL_FILES = {
     "dqn-own": ("dqn_nether_fortress_final.pt", "dqn"),
     "dqn-sb3": ("dqn_sb3_nether_fortress_final.zip", "dqn"),
@@ -128,28 +128,102 @@ def _installed_version(package: str) -> str | None:
         return None
 
 
+def resolve_model_paths(
+    runs_root: Path,
+    algorithms: Sequence[str],
+    stages: Sequence[dict[str, Any]],
+    *,
+    model_source: str = "stage",
+) -> dict[tuple[str, str], Path]:
+    """Return the model file to evaluate for each algorithm and stage.
+
+    ``stage`` evaluates each stage's own final model on its own spawn.
+    ``full_route`` keeps the previous transfer analysis: the full-route model
+    is evaluated from every stage spawn.
+    """
+    if model_source not in ("stage", "full_route"):
+        raise ValueError(
+            f"model_source desconocido: {model_source!r}; usa 'stage' o 'full_route'"
+        )
+    paths: dict[tuple[str, str], Path] = {}
+    for algorithm in algorithms:
+        model_name, _ = MODEL_FILES[algorithm]
+        for stage in stages:
+            directory = (
+                stage["name"] if model_source == "stage" else "full_route"
+            )
+            paths[(algorithm, stage["name"])] = (
+                runs_root
+                / RUN_DIRECTORY_NAMES[algorithm]
+                / directory
+                / model_name
+            )
+    return paths
+
+
 def freeze_models(
     runs_root: Path,
     frozen_dir: Path,
     algorithms: Sequence[str],
     *,
     training_commit: str,
+    model_source: str = "stage",
+    stages: Sequence[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Copy final models/configs once and record hashes before evaluation."""
+    """Copy models/configs once and record hashes before evaluation.
+
+    With ``model_source='stage'`` each algorithm/stage model is frozen under
+    ``<frozen_dir>/<algorithm>/<stage>/``. With ``model_source='full_route'``
+    the previous transfer layout ``<frozen_dir>/<algorithm>/<model>`` is kept.
+    """
     if frozen_dir.exists():
         raise FileExistsError(
             f"El directorio congelado ya existe; no se sobrescribirá: {frozen_dir}"
         )
+    if model_source not in ("stage", "full_route"):
+        raise ValueError(
+            f"model_source desconocido: {model_source!r}; usa 'stage' o 'full_route'"
+        )
+    stages = list(stages or [])
+    if model_source == "stage" and not stages:
+        raise ValueError("model_source='stage' requiere la lista de etapas")
+
+    entries: list[tuple[Path, Path]] = []
+    for algorithm in algorithms:
+        if model_source == "stage":
+            for stage in stages:
+                stage_name = stage["name"]
+                entries.append(
+                    (
+                        runs_root
+                        / RUN_DIRECTORY_NAMES[algorithm]
+                        / stage_name,
+                        frozen_dir / algorithm / stage_name,
+                    )
+                )
+        else:
+            entries.append(
+                (
+                    runs_root
+                    / RUN_DIRECTORY_NAMES[algorithm]
+                    / "full_route",
+                    frozen_dir / algorithm,
+                )
+            )
 
     sources: dict[str, Path] = {}
-    for algorithm in algorithms:
+    for source_dir, destination_dir in entries:
+        algorithm = destination_dir.relative_to(frozen_dir).parts[0]
         model_name, _ = MODEL_FILES[algorithm]
-        source_dir = runs_root / RUN_DIRECTORY_NAMES[algorithm] / "full_route"
         for filename in (model_name, "config.json", "waypoints.json"):
             source = source_dir / filename
             if not source.is_file():
                 raise FileNotFoundError(f"Falta artefacto requerido: {source}")
-            sources[f"{algorithm}/{filename}"] = source
+            key = (
+                destination_dir.relative_to(frozen_dir) / filename
+            ).as_posix()
+            sources[key] = source
+
     for filename in ("comparison_protocol.json", "seed54321_curriculum.json"):
         source = PROJECT_ROOT / "configs" / filename
         if not source.is_file():
@@ -164,28 +238,11 @@ def freeze_models(
 
     frozen_dir.mkdir(parents=True)
     artifacts: dict[str, dict[str, str]] = {}
-    for algorithm in algorithms:
-        model_name, _ = MODEL_FILES[algorithm]
-        destination_dir = frozen_dir / algorithm
-        destination_dir.mkdir()
-        for filename in (model_name, "config.json", "waypoints.json"):
-            source = sources[f"{algorithm}/{filename}"]
-            destination = destination_dir / filename
-            shutil.copy2(source, destination)
-            artifacts[f"{algorithm}/{filename}"] = {
-                "sha256": _sha256(destination),
-                "bytes": destination.stat().st_size,
-            }
-
-    for filename in (
-        "comparison_protocol.json",
-        "seed54321_curriculum.json",
-        "training_commit.txt",
-    ):
-        source = sources[filename]
-        destination = frozen_dir / filename
+    for key, source in sources.items():
+        destination = frozen_dir / key
+        destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
-        artifacts[filename] = {
+        artifacts[key] = {
             "sha256": _sha256(destination),
             "bytes": destination.stat().st_size,
         }
@@ -206,6 +263,12 @@ def freeze_models(
         "world_seed": "54321",
         "training_seed": 0,
         "algorithms": list(algorithms),
+        "model_source": model_source,
+        "stages": (
+            [stage["name"] for stage in stages]
+            if model_source == "stage"
+            else ["full_route"]
+        ),
         "runtime_versions": {
             "python": platform.python_version(),
             "gymnasium": _installed_version("gymnasium"),
@@ -355,6 +418,7 @@ def evaluate_stage(
         {
             "algorithm": algorithm,
             "stage": stage["name"],
+            "model_path": str(model_path),
             "world_seed": str(world["seed"]),
             "deterministic": True,
             "base_environment": True,
@@ -374,6 +438,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--episodes-per-stage", type=int)
     parser.add_argument("--seed-base", type=int)
+    parser.add_argument(
+        "--model-source",
+        choices=("stage", "full_route"),
+        default="stage",
+        help=(
+            "stage: evalúa el modelo de cada etapa en su propio spawn; "
+            "full_route: evalúa el modelo full_route en las tres etapas "
+            "(análisis de transferencia)."
+        ),
+    )
     parser.add_argument("--quiet-gradle", action="store_true")
     return parser
 
@@ -398,16 +472,17 @@ def run_evaluation(args: argparse.Namespace) -> Path:
         raise FileExistsError(
             f"El informe de evaluación ya existe; no se sobrescribirá: {args.output}"
         )
-    model_paths = {
-        algorithm: args.runs_root
-        / RUN_DIRECTORY_NAMES[algorithm]
-        / "full_route"
-        / MODEL_FILES[algorithm][0]
-        for algorithm in algorithms
-    }
-    for model_path in model_paths.values():
+    model_paths = resolve_model_paths(
+        args.runs_root,
+        algorithms,
+        stages,
+        model_source=args.model_source,
+    )
+    for (algorithm, stage_name), model_path in model_paths.items():
         if not model_path.is_file():
-            raise FileNotFoundError(f"No existe el modelo final: {model_path}")
+            raise FileNotFoundError(
+                f"No existe el modelo para {algorithm}/{stage_name}: {model_path}"
+            )
 
     training_commit_path = args.runs_root / "training_commit.txt"
     if not training_commit_path.is_file():
@@ -424,16 +499,20 @@ def run_evaluation(args: argparse.Namespace) -> Path:
         args.frozen_dir,
         algorithms,
         training_commit=training_commit,
+        model_source=args.model_source,
+        stages=stages,
     )
     result: dict[str, Any] = {
         "protocol_version": protocol["version"],
         "training_commit": frozen_manifest["training_commit"],
         "world_seed": str(protocol["worlds"]["train"]["seed"]),
         "training_seed": protocol["primary_comparison"]["training_seeds"][0],
+        "model_source": args.model_source,
         "frozen_manifest": frozen_manifest,
         "evaluation": {
             "deterministic": True,
             "base_environment": True,
+            "model_source": args.model_source,
             "episodes_per_stage": episodes_per_stage,
             "eval_seed_base": seed_base,
         },
@@ -446,13 +525,14 @@ def run_evaluation(args: argparse.Namespace) -> Path:
         for stage_index, stage in enumerate(stages):
             summary = evaluate_stage(
                 algorithm,
-                model_paths[algorithm],
+                model_paths[(algorithm, stage["name"])],
                 protocol,
                 stage,
                 stage_index=stage_index,
                 episodes_per_stage=episodes_per_stage,
                 seed_base=seed_base,
             )
+            summary["model_source"] = args.model_source
             result["algorithms"][algorithm][stage["name"]] = summary
             args.output.write_text(
                 json.dumps(result, indent=2), encoding="utf-8"

@@ -131,12 +131,15 @@ mismas tres condiciones y el mismo presupuesto.
 
 | Método | Evidencia disponible | ¿Entra en la tabla final? |
 |---|---|---|
-| Random | 0/10 éxitos con 100 decisiones (seed 12345) | No: hay que repetirlo con 500 |
-| DQN-SB3 | 20k sparse 7%; 20k distancia 31%; ruta 54321 6/7 checkpoints; 200k curriculum 0,4% en ruta completa (entrenamiento) | Solo si el `config.json` del 200k coincide y se evalúa |
-| PPO-SB3 | 103k sparse 0; 200k curriculum 4,1% en ruta completa (entrenamiento) | Solo si el `config.json` del 200k coincide y se evalúa |
-| DQN propio | Implementado y probado; sin entrenamiento | Pendiente de la corrida principal |
+| Random | 0/30 éxitos con 500 decisiones (seed 54321) | Baseline listo |
+| DQN-SB3 | 200k curriculum: 0/451 en ruta completa (entrenamiento); ablación 20k ruta: 1/41 | Falta evaluación determinista corregida por etapa |
+| PPO-SB3 | 200k curriculum: 13/268 (4,85%) en ruta completa (entrenamiento) | Falta evaluación determinista corregida por etapa |
+| DQN propio | 200k curriculum: 1/819 (0,12%) en ruta completa (entrenamiento) | Falta evaluación determinista corregida por etapa |
 
-La tabla final no se construye con estas cifras: se construye con la evaluación
+La evaluación determinista inicial se hizo con el modelo `full_route` en las tres
+etapas; el evaluador fue corregido para usar el modelo de cada etapa
+(`--model-source stage`, por defecto). Esa evaluación debe regenerarse. La tabla
+final no se construye con métricas de entrenamiento: usa la evaluación
 determinista descrita en la sección 8.
 
 ---
@@ -405,21 +408,28 @@ Reglas:
 
 ## 12. Estado actual y desviaciones
 
-- **200k curriculum (foto):** PPO 99,2% / 63,1% / 4,1%; DQN-SB3 97,8% / 7,7%
-  / 0,4%. Son tasas de **entrenamiento**, no evaluación, y no están persistidas.
-  No se usan como tabla final.
+- **Primary 200k:** completado para DQN propio, DQN-SB3 y PPO-SB3 en la world
+  seed `54321`, training seed 0. En ruta completa: PPO 13/268 (4,85%), DQN
+  propio 1/819 (0,12%), DQN-SB3 0/451. Ver `docs/resultados_primary_200k.md`.
+- **Ablación de recompensa:** ejecutada en DQN-SB3, 20k por modo, seed `54321`:
+  sparse 0/117, distancia 0/71, waypoints 1/41. Ver
+  `docs/resultados_ablacion_recompensa.md`. Son métricas de entrenamiento.
+- **Baseline random:** 0/30 éxitos con 500 decisiones, 299,8 pasos medios,
+  10,04 decisiones/s de interacción.
+- **Evaluación determinista:** implementada, pero la primera corrida usó el
+  modelo `full_route` en las tres etapas. El evaluador fue corregido para
+  congelar y evaluar el modelo de cada etapa (`--model-source stage`, por
+  defecto); falta regenerar la evaluación.
 - **Pilotos 12345:** DQN sparse 7%, DQN distancia 31%, PPO 0. Distintos
   presupuestos; no pareados.
-- **Baseline random:** 0/10 con 100 decisiones; hay que repetirlo con 500.
-- **DQN propio:** implementado, suite completa de tests, smoke real de 32 pasos;
-  no entrenado.
 - **PPO ajustado (12345, 20.480 pasos):** usó hiperparámetros distintos
   (`gamma=0.995`, `gae_lambda=0.98`, `ent_coef=0.03`, `lr=1e-4`). Es un piloto,
   no entra en la comparación principal.
 - **Seeds:** solo 12345 y 54321; no hay test.
-- **Evaluación por tramos:** pendiente; la implementará el compañero.
 - **SB3 local:** no está instalado en el entorno Linux actual; hay que
   instalarlo o usar la máquina de entrenamiento.
+- **Preview:** la ablación se ejecutó con preview visible por pedido; la
+  observación vectorial y las acciones no cambiaron, y no se comparan tiempos.
 
 Cualquier cambio respecto de esta versión se documenta aquí y obliga a repetir
 las condiciones afectadas.

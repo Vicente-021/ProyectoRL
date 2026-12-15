@@ -1,5 +1,11 @@
 # Resultados primary — Nether Fortress seed 54321
 
+> **Aviso de revisión:** la evaluación determinista de este documento se generó
+> con el evaluador anterior, que usaba el modelo `full_route` en las tres etapas.
+> Por tanto, las filas de `Entrada final` y `Desvío` no evalúan los modelos
+> específicos de esas etapas. La evaluación corregida por etapa se obtiene con
+> `--model-source stage` (ver README) y debe regenerarse sin reentrenar.
+
 ## Protocolo ejecutado
 
 - Commit de entrenamiento: `976fc8998fc705fc41b1c6e8248de2c73c58d033`.

@@ -104,8 +104,10 @@ class PlannerTests(unittest.TestCase):
         protocol_path = command[command.index("--protocol") + 1]
         self.assertEqual(protocol_path, "configs/comparison_protocol.json")
         self.assertIn("runs/primary/w54321_t0", command)
-        self.assertIn("artifacts/frozen/primary_w54321_t0", command)
-        self.assertIn("results/evaluation_w54321_t0.json", command)
+        self.assertIn("--model-source", command)
+        self.assertIn("stage", command)
+        self.assertIn("artifacts/frozen/primary_stage_w54321_t0", command)
+        self.assertIn("results/primary_stage_evaluation_w54321_t0.json", command)
         self.assertIn("30", command)
         self.assertIn("10000", command)
 

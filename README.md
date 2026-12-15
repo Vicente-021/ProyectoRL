@@ -352,9 +352,15 @@ Después de congelar los modelos primarios, evalúalos sin reward shaping sobre
 python -m fortress_rl.evaluate_curriculum \
   --protocol configs/comparison_protocol.json \
   --runs-root runs/primary/w54321_t0 \
-  --frozen-dir artifacts/frozen/primary_w54321_t0 \
-  --output results/evaluation_w54321_t0.json
+  --frozen-dir artifacts/frozen/primary_stage_w54321_t0 \
+  --output results/primary_stage_evaluation_w54321_t0.json \
+  --model-source stage
 ```
+
+Por defecto `--model-source stage` congela y evalúa el modelo de cada etapa
+(`final_approach`, `detour_from_checkpoint3`, `full_route`) en su propio spawn.
+Para reproducir el análisis de transferencia anterior, que evalúa el modelo
+`full_route` desde las tres etapas, usar `--model-source full_route`.
 
 El evaluador copia modelos, configs y waypoints congelados y registra sus
 SHA256 antes de ejecutar. El JSON contiene tasa de éxito con IC95%, pasos,

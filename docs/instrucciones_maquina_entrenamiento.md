@@ -52,7 +52,7 @@ El último estado conocido antes de este trabajo era `769efe3` (“Show curricul
 - `pyproject.toml` agrega `torch` a `training` y los entry points `fortress-train-dqn`, `fortress-summarize-runs`, `fortress-plan-experiments`.
 - README/TODO/RESUMEN actualizados.
 
-**Suite actual:** 83 tests unitarios, sin SB3 ni Minecraft.
+**Suite actual:** 92 tests unitarios, sin SB3 ni Minecraft.
 
 ---
 
@@ -61,9 +61,12 @@ El último estado conocido antes de este trabajo era `769efe3` (“Show curricul
 - El protocolo principal está congelado.
 - El primary de 200k se completó localmente para DQN propio, DQN-SB3 y PPO-SB3;
   sus artefactos viven en `runs/primary/w54321_t0/` y no se versionan.
-- La evaluación determinista por etapas está implementada y ejecutada: 30
-  episodios por etapa/modelo en la seed de entrenamiento `54321`.
-- En ruta completa la evaluación determinista dio 0/30 para los tres algoritmos.
+- La evaluación determinista por etapas está implementada. La primera corrida
+  usó el modelo `full_route` en las tres etapas; el evaluador fue corregido para
+  usar el modelo de cada etapa (`--model-source stage`, por defecto). Falta
+  re-ejecutar la evaluación corregida en la world seed `54321`.
+- En la evaluación anterior (modelo `full_route` en todas las etapas) la ruta
+  completa dio 0/30 para los tres algoritmos.
 - No existe una world seed de test verificada.
 - Por tanto:
   - no afirmes generalización,
@@ -135,7 +138,7 @@ python -m fortress_rl.plan_experiments --check
 
 Esperado:
 
-- 83 tests OK (o más si el repo avanzó).
+- 92 tests OK (o más si el repo avanzó).
 - `Protocolo válido: configs/comparison_protocol.json`.
 
 ### 2.4 Generar el plan
@@ -394,13 +397,14 @@ Antes de evaluar en test:
 - Registra el commit exacto y las versiones.
 - No sobrescribas esos artefactos.
 
-El evaluador copia modelos, configs y waypoints a `artifacts/frozen/<run>/`,
-calcula SHA256 y registra el commit antes de evaluar. El directorio congelado no
-se sobrescribe.
+El evaluador copia por defecto los modelos, configs y waypoints de cada etapa a
+`artifacts/frozen/<run>/<algoritmo>/<etapa>/`, calcula SHA256 y registra el
+commit antes de evaluar. El directorio congelado no se sobrescribe.
 
 ### 8.3 Evaluación
 
-La evaluación determinista por etapas se ejecutó en la world seed de entrenamiento:
+Con el evaluador corregido, cada etapa se evalúa con su propio modelo desde su
+propio spawn:
 
 - Política determinista.
 - Entorno base sin shaping.
@@ -408,9 +412,12 @@ La evaluación determinista por etapas se ejecutó en la world seed de entrenami
 - Seeds de evaluación fijas.
 - JSON con éxito, IC95, pasos, progreso, checkpoints, muertes y timeouts.
 
-Los resultados y el manifiesto están en `results/evaluation_w54321_t0.json` y
-`artifacts/frozen/primary_w54321_t0/`. Para repetir sin sobrescribirlos, genera
-un nuevo `--output` y `--frozen-dir` con el comando del planner:
+El comando por defecto (`--model-source stage`) guarda el resultado en
+`results/primary_stage_evaluation_w54321_t0.json` y los modelos congelados en
+`artifacts/frozen/primary_stage_w54321_t0/`. Para el análisis de transferencia
+anterior, usar `--model-source full_route` con otro `--output` y `--frozen-dir`.
+
+Para repetir sin sobrescribir, genera los comandos con el planner:
 
 ```bash
 python -m fortress_rl.plan_experiments --phase evaluation --format shell

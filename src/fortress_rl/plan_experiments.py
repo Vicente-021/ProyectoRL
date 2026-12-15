@@ -545,16 +545,20 @@ def _evaluation_commands(
             _portable_path(run_root / f"primary/w{world['seed']}_t{seed}"),
             "--frozen-dir",
             _portable_path(
-                Path("artifacts/frozen") / f"primary_w{world['seed']}_t{seed}"
+                Path("artifacts/frozen")
+                / f"primary_stage_w{world['seed']}_t{seed}"
             ),
             "--output",
             _portable_path(
-                results_root / f"evaluation_w{world['seed']}_t{seed}.json"
+                results_root
+                / f"primary_stage_evaluation_w{world['seed']}_t{seed}.json"
             ),
             "--episodes-per-stage",
             str(evaluation["episodes_per_stage"]),
             "--seed-base",
             str(evaluation["eval_seed_base"]),
+            "--model-source",
+            "stage",
         ]
         commands.append(
             PlannedCommand(
@@ -563,7 +567,7 @@ def _evaluation_commands(
                 command=tuple(command),
                 notes=(
                     "Política determinista en entorno base sin shaping.",
-                    "Congela modelos y configs con SHA256 antes de evaluar.",
+                    "Congela el modelo de cada etapa y lo evalúa en su propio spawn.",
                 ),
             )
         )

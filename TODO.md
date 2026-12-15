@@ -139,9 +139,11 @@ Integrantes: Vicente Hernández y Vicente Wiederhold
   `environment.yml`, `scripts/preflight.py` y CI multiplataforma de tests.
 - [x] Ejecutar primary con 200k pasos por algoritmo: full route PPO 13/268
   (4,85%), DQN propio 1/819 (0,12%), DQN-SB3 0/451; ver reporte de resultados.
-- [x] Implementar y ejecutar evaluación determinista por etapa (30 episodios,
-  entorno base): entrada final DQN propio 30/30, DQN-SB3 16/30, PPO 0/30;
-  desvío y ruta completa 0/30 para los tres.
+- [x] Implementar evaluador determinista por etapa (30 episodios, entorno base,
+  IC95, pasos, progreso, waypoints, muertes y timeouts).
+- [ ] Re-ejecutar evaluación determinista con el modelo de cada etapa
+  (`--model-source stage`), corrigiendo la evaluación previa que usó el modelo
+  `full_route` en las tres etapas.
 - [ ] Evaluar en una world seed de validación/test verificada y congelar modelos
   antes de afirmar generalización.
 - [ ] Preparar coordenadas verificadas de fortress/entrada/lava well room para
