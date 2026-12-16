@@ -66,9 +66,17 @@ class PotentialDistanceReward(gym.Wrapper):
             # All terminal states are absorbing for the potential calculation.
             next_potential = 0.0
 
-        shaping_reward = self.scale * (
-            self.gamma * next_potential - self._potential
+        failure = str(info.get("failure_reason") or "").lower() in (
+            "death",
+            "fall",
         )
+        if failure:
+            # Keep the explicit terminal penalty visible to the policy.
+            shaping_reward = 0.0
+        else:
+            shaping_reward = self.scale * (
+                self.gamma * next_potential - self._potential
+            )
         self._potential = next_potential
         shaped_info = dict(info)
         shaped_info["distance_to_goal"] = distance
@@ -221,14 +229,20 @@ class WaypointPotentialReward(gym.Wrapper):
         next_potential = -self._remaining_route_distance(
             position, self._next_waypoint
         )
-        if terminated:
-            # All terminal states are absorbing for the potential calculation.
-            # This includes failures, so the terminal potential must be zero for
-            # the shaping to remain policy-invariant.
-            next_potential = 0.0
-        shaping_reward = self.scale * (
-            self.gamma * next_potential - self._potential
+        failure = str(info.get("failure_reason") or "").lower() in (
+            "death",
+            "fall",
         )
+        if terminated:
+            next_potential = 0.0
+        if failure:
+            # Do not let the terminal potential jump mask the explicit negative
+            # reward that teaches PPO to avoid falls and deaths.
+            shaping_reward = 0.0
+        else:
+            shaping_reward = self.scale * (
+                self.gamma * next_potential - self._potential
+            )
         self._potential = next_potential
         shaped_info = self._info(info)
         shaped_info["reward_terminal"] = float(terminal_reward)

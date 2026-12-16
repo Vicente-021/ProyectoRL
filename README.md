@@ -196,6 +196,38 @@ cuántas acciones nuevas entrenar. La recompensa actual es dispersa (solo se
 recibe al llegar a la sala), así que una ejecución corta comprueba la
 integración, no que el agente ya haya aprendido la ruta.
 
+Para terminar un episodio antes de una caída profunda y rellenar pequeños
+huecos de un bloque en el piso de la fortaleza, PPO acepta `--death-y` y
+`--repair-small-gaps`. Una caída o muerte termina el episodio con recompensa
+negativa `-1` por defecto; `--failure-penalty` permite ajustar su magnitud. El
+shaping del paso terminal se omite ante fallos para conservar esa señal. El
+parche solo coloca un bloque de nether bricks delante
+del agente cuando el hueco es aire y hay piso de nether bricks a ambos lados;
+no cubre bordes abiertos ni terreno desconocido. El bloque queda en el mundo
+durante la ejecución. Ajusta `--death-y` a una altura inferior al piso normal
+del tramo:
+
+```bash
+python -m fortress_rl.train_ppo --world-seed 54321 \
+  --spawn -701.5 67 -390.5 --yaw -90 \
+  --goal-min -715 62 -395 --goal-max -703 75 -383 \
+  --waypoints-file configs/seed54321_route.json \
+  --death-y 60 --repair-small-gaps --preview
+```
+
+Para empezar en el desvío desde el checkpoint 3, usa los waypoints de esa etapa,
+que comienzan en `(-699.5, 67, -390.5)`. El archivo `configs/seed54321_intermediate_route.json`
+corresponde al spawn `(-701.5, 67, -390.5)` y no debe combinarse con los waypoints
+de la ruta completa:
+
+```bash
+python -m fortress_rl.train_ppo --world-seed 54321 \
+  --spawn -701.5 67 -390.5 --yaw -90 \
+  --goal-min -715 62 -395 --goal-max -703 75 -383 \
+  --waypoints-file configs/seed54321_intermediate_route.json \
+  --death-y 60 --repair-small-gaps --failure-penalty 1 --preview
+```
+
 Para el piloto PPO ajustado, un comando de ejemplo es:
 
 ```bash

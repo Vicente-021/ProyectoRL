@@ -200,6 +200,7 @@ class NetherFortressEnv(gym.Env[np.ndarray, int]):
         reset_commands: Commands executed after each fast reset. Include
             ``tick rate 20`` and mob-disabling commands for the current setup.
         death_y: Optional Y threshold that marks a fall as terminal failure.
+        failure_penalty: Positive magnitude of the terminal reward for death/fall.
         yaw_tolerance: Maximum orientation error accepted after a spawn command.
 
     Notes:
@@ -260,6 +261,8 @@ class NetherFortressEnv(gym.Env[np.ndarray, int]):
         yaw_tolerance: float = 10.0,
         turn_degrees: float = 90.0,
         death_y: float | None = None,
+        repair_small_gaps: bool = False,
+        failure_penalty: float = 1.0,
     ) -> None:
         super().__init__()
         if action_repeat < 1:
@@ -274,6 +277,8 @@ class NetherFortressEnv(gym.Env[np.ndarray, int]):
             raise ValueError("spawn_tolerance must be >= 0")
         if yaw_tolerance < 0:
             raise ValueError("yaw_tolerance must be >= 0")
+        if not math.isfinite(failure_penalty) or failure_penalty <= 0:
+            raise ValueError("failure_penalty must be finite and > 0")
 
         self.craftground_env = craftground_env
         self.goal_bounds = goal_bounds
@@ -287,6 +292,8 @@ class NetherFortressEnv(gym.Env[np.ndarray, int]):
         self.yaw_tolerance = float(yaw_tolerance)
         self.turn_degrees = float(turn_degrees)
         self.death_y = death_y
+        self.repair_small_gaps = bool(repair_small_gaps)
+        self.failure_penalty = float(failure_penalty)
 
         self.action_space = spaces.Discrete(len(self.ACTION_NAMES))
         self._single_observation_size = 27 * len(self.BLOCK_CLASSES) + 5
@@ -549,6 +556,63 @@ class NetherFortressEnv(gym.Env[np.ndarray, int]):
             return "fall"
         return None
 
+    def _small_gap_repair_command(
+        self, raw_observation: dict[str, Any], action_id: int
+    ) -> tuple[str, tuple[int, int, int]] | None:
+        """Fill one-block holes in the movement direction when floor borders them.
+
+        The repair is intentionally conservative: only a reported plain-air
+        block is eligible, and both blocks across the corridor must be reported
+        as nether brick at the same floor height. This avoids bridging open
+        edges or unknown terrain.
+        """
+        if not self.repair_small_gaps:
+            return None
+        full = raw_observation["full"]
+        if not bool(getattr(full, "is_on_ground", False)):
+            return None
+
+        player_x, player_y, player_z = self._position(raw_observation)
+        origin_x, floor_y, origin_z = (
+            math.floor(player_x),
+            math.floor(player_y) - 1,
+            math.floor(player_z),
+        )
+        yaw = math.radians(float(full.yaw))
+        forward_x = int(round(-math.sin(yaw)))
+        forward_z = int(round(math.cos(yaw)))
+        right_x = int(round(-math.cos(yaw)))
+        right_z = int(round(-math.sin(yaw)))
+        movement = {
+            self.ACTION_FORWARD: (forward_x, forward_z),
+            self.ACTION_BACKWARD: (-forward_x, -forward_z),
+            self.ACTION_STRAFE_LEFT: (-right_x, -right_z),
+            self.ACTION_STRAFE_RIGHT: (right_x, right_z),
+        }.get(action_id)
+        if movement is None:
+            return None
+        move_x, move_z = movement
+        if abs(move_x) + abs(move_z) != 1:
+            return None
+
+        candidate = (origin_x + move_x, floor_y, origin_z + move_z)
+        side_x, side_z = -move_z, move_x
+        left = (candidate[0] + side_x, floor_y, candidate[2] + side_z)
+        right = (candidate[0] - side_x, floor_y, candidate[2] - side_z)
+        block_names: dict[tuple[int, int, int], str] = {}
+        for block in getattr(full, "surrounding_blocks", ()):
+            position = (int(block.x), int(block.y), int(block.z))
+            key = str(getattr(block, "translation_key", "")).lower()
+            block_names[position] = key.rsplit(".", 1)[-1].rsplit(":", 1)[-1]
+
+        if block_names.get(candidate) != "air":
+            return None
+        if not all("nether_brick" in block_names.get(pos, "") for pos in (left, right)):
+            return None
+
+        command = f"setblock {candidate[0]} {candidate[1]} {candidate[2]} minecraft:nether_bricks"
+        return command, candidate
+
     def step(
         self, action: int
     ) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
@@ -563,6 +627,22 @@ class NetherFortressEnv(gym.Env[np.ndarray, int]):
         truncated = False
         reward = 0.0
         failure_reason: str | None = None
+        repaired_gap: tuple[int, int, int] | None = None
+
+        if action_id in (
+            self.ACTION_FORWARD,
+            self.ACTION_BACKWARD,
+            self.ACTION_STRAFE_LEFT,
+            self.ACTION_STRAFE_RIGHT,
+        ):
+            repair = self._small_gap_repair_command(raw_observation, action_id)
+            if repair is not None:
+                command, repaired_gap = repair
+                add_command = getattr(self.craftground_env, "add_command", None)
+                if callable(add_command):
+                    add_command(command)
+                else:
+                    repaired_gap = None
 
         for tick in range(self.action_repeat):
             base_action = self._craftground_action(action_id, first_tick=(tick == 0))
@@ -576,7 +656,11 @@ class NetherFortressEnv(gym.Env[np.ndarray, int]):
                 terminated = True
                 break
             failure_reason = self._failure_reason(raw_observation)
-            if failure_reason is not None or base_terminated:
+            if failure_reason is not None:
+                reward = -self.failure_penalty
+                terminated = True
+                break
+            if base_terminated:
                 terminated = True
                 break
             if base_truncated:
@@ -597,6 +681,7 @@ class NetherFortressEnv(gym.Env[np.ndarray, int]):
             "position": self._position(raw_observation),
             "yaw": float(raw_observation["full"].yaw),
             "episode_steps": self._episode_steps,
+            "repaired_gap": repaired_gap,
         }
         return observation, reward, terminated, truncated, info
 
@@ -643,6 +728,9 @@ def make_craftground_env(
     max_episode_steps: int = 500,
     verbose_gradle: bool = False,
     tick_rate: int = 20,
+    death_y: float | None = None,
+    repair_small_gaps: bool = False,
+    failure_penalty: float = 1.0,
 ) -> NetherFortressEnv:
     """Construct CraftGround 1.21.0 and wrap it for the fortress task.
 
@@ -677,4 +765,7 @@ def make_craftground_env(
         frame_stack=frame_stack,
         max_episode_steps=max_episode_steps,
         reset_commands=initial_commands,
+        death_y=death_y,
+        repair_small_gaps=repair_small_gaps,
+        failure_penalty=failure_penalty,
     )

@@ -105,6 +105,26 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--frame-stack", type=int, default=4)
     parser.add_argument("--max-episode-steps", type=int, default=500)
     parser.add_argument(
+        "--death-y",
+        type=float,
+        default=None,
+        help="Termina el episodio y reinicia si la altura del jugador cae hasta este Y.",
+    )
+    parser.add_argument(
+        "--failure-penalty",
+        type=float,
+        default=1.0,
+        help="Magnitud positiva de la recompensa negativa por caída o muerte.",
+    )
+    parser.add_argument(
+        "--repair-small-gaps",
+        action="store_true",
+        help=(
+            "Rellena con nether bricks un hueco de un bloque justo delante "
+            "cuando ambos bordes del piso de la fortaleza lo confirman."
+        ),
+    )
+    parser.add_argument(
         "--waypoints-file",
         type=Path,
         help="JSON de checkpoints transitables para shaping potencial por ruta.",
@@ -175,6 +195,10 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         parser.error("--action-repeat y --frame-stack deben ser al menos 1")
     if args.max_episode_steps < 1:
         parser.error("--max-episode-steps debe ser mayor que cero")
+    if args.death_y is not None and not math.isfinite(args.death_y):
+        parser.error("--death-y debe ser un número finito")
+    if not math.isfinite(args.failure_penalty) or args.failure_penalty <= 0:
+        parser.error("--failure-penalty debe ser finito y mayor que cero")
     if args.checkpoint_freq < 1:
         parser.error("--checkpoint-freq debe ser mayor que cero")
     if not 1 <= args.port <= 65_535:
@@ -214,6 +238,9 @@ def create_environment(args: argparse.Namespace) -> NetherFortressEnv:
         max_episode_steps=args.max_episode_steps,
         verbose_gradle=not args.quiet_gradle,
         tick_rate=args.tick_rate,
+        death_y=args.death_y,
+        repair_small_gaps=args.repair_small_gaps,
+        failure_penalty=args.failure_penalty,
     )
 
 
