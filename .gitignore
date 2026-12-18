@@ -2,7 +2,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 py_log.csv
-entrega/
 results/
 runs/
 artifacts/frozen/

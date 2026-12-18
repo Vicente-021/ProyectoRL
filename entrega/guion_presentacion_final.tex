@@ -1,0 +1,299 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=2.1cm]{geometry}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+
+\definecolor{NetherRed}{RGB}{132,35,42}
+\definecolor{NetherGray}{RGB}{85,78,80}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em,itemsep=0.2em,topsep=0.2em}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Guion · Presentación final}
+\fancyhead[R]{\small Aprendizaje por Refuerzo}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\slide}[3]{%
+  \subsection*{#1. #2 \hfill {\normalsize\color{NetherRed}#3}}%
+}
+\newcommand{\speaker}[1]{\textcolor{NetherGray}{\small Presenta: #1}\par}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries\color{NetherRed} Guion de presentación final}\par
+  \vspace{0.3em}
+  {\Large Navegación con aprendizaje por refuerzo en una Nether Fortress}\par
+  \vspace{0.5em}
+  Vicente Hernández \quad · \quad Vicente Wiederhold\\
+  Presentación final \,|\, diciembre de 2026
+\end{center}
+
+\vspace{0.4em}
+\textbf{Duración objetivo:} 10 minutos y 45 segundos. Las preguntas (2--3
+minutos) son aparte. El reparto de presentadores es una propuesta y puede
+ajustarse. Las diapositivas de backup están después del cierre.
+
+\slide{1}{Portada}{0:15}
+\speaker{Vicente Hernández}
+Buenos días. Vamos a presentar el resultado final de nuestro proyecto:
+navegación con aprendizaje por refuerzo en una Nether Fortress, comparando un
+DQN propio, DQN de Stable-Baselines3 y PPO en Minecraft real. Mostraremos qué
+funcionó, qué no y cuáles son las limitaciones.
+
+\slide{2}{Problema y objetivo}{0:40}
+\speaker{Vicente Hernández}
+El problema es navegar desde una entrada exterior conocida de una fortaleza
+hasta la lava well room. Minecraft genera la fortaleza proceduralmente, así que
+el agente debe orientarse en pasillos y desniveles. Lo formulamos como un POMDP:
+solo recibe información local, no un mapa ni coordenadas de la meta.
+
+El éxito es entrar en la región objetivo (caja alineada a los ejes) de la lava
+well room y entrega recompensa terminal $+1$; morir o agotar el límite de pasos
+entrega cero. Las coordenadas de la meta se usan para recompensa y evaluación,
+pero nunca como observación de la política. Los mobs están desactivados, así que
+no hay combate.
+
+\slide{3}{Entorno y configuración}{0:30}
+\speaker{Vicente Hernández}
+Usamos Minecraft Java 1.21.0 con CraftGround 2.7.4, y la world seed 54321. El
+spawn de la ruta completa está en $(-689.5, 74, -382.5)$ mirando al norte, y la
+meta es la caja objetivo entre $(-715, 62, -395)$ y $(-703, 75, -383)$. La ruta
+tiene siete waypoints extraídos del NBT y verificados físicamente en Minecraft;
+no son puntos interpolados en línea recta. Todo corre en CPU con tick rate 40 y
+un máximo de 500 decisiones por episodio.
+
+\slide{4}{Interfaz del agente}{0:40}
+\speaker{Vicente Hernández}
+La observación es una vecindad de bloques $3\times3\times3$ codificada one-hot,
+más orientación, suelo, lava y salud. Cada frame tiene 248 features y con frame
+stack de 4 la política recibe 992. La observación no incluye mapa, coordenadas
+de la meta ni etiquetas de sala.
+
+Las acciones son seis macros: avanzar, retroceder, strafe izquierda/derecha y
+girar izquierda/derecha, aplicadas durante 4 ticks. En un giro, la cámara cambia
+en el primer tick y luego hay no-op. No incluimos salto en esta versión. El éxito
+entrega $+1$ terminal; muerte o timeout entregan cero. El shaping por waypoints
+se usa solo en entrenamiento; la evaluación usa el entorno base sin shaping. La
+meta se usa para recompensa y evaluación, pero nunca como observación.
+
+\slide{5}{Métodos y protocolo de comparación}{0:55}
+\speaker{Vicente Wiederhold}
+Comparamos cuatro métodos: política aleatoria como baseline, DQN propio en
+PyTorch, DQN de Stable-Baselines3 como referencia de la misma familia, y PPO de
+Stable-Baselines3 como otra familia.
+
+La comparación es pareada: mismo mundo, misma observación, mismas acciones,
+misma recompensa y 200.000 pasos por algoritmo, con training seed 0. Los tres
+algoritmos de aprendizaje usan el mismo currículum de tres etapas: 25.000 pasos
+para entrada final, 50.000 para el desvío y 125.000 para la ruta completa. El
+shaping por waypoints es el mismo para todos, y las coordenadas nunca se agregan
+a la observación.
+
+La evaluación es determinista: 30 episodios por etapa y modelo, en el entorno
+base sin shaping, con semillas fijas e intervalos de Wilson. No tenemos una world
+seed de test reservada, así que no vamos a afirmar generalización.
+
+\slide{6}{DQN propio: implementación en PyTorch}{0:45}
+\speaker{Vicente Hernández}
+El DQN propio es una implementación compacta en PyTorch, independiente de
+Stable-Baselines3. Usa un MLP de 256 por 256, un replay buffer de 50.000
+transiciones, red objetivo con actualización dura cada 1.000 updates, Adam con
+learning rate $10^{-4}$, pérdida Huber y recorte de gradiente.
+
+La exploración es epsilon-greedy lineal de 1 a 0.05 durante la mitad de los
+pasos, con 1.000 pasos iniciales de calentamiento y una actualización cada 4
+pasos. Guarda checkpoints con optimizador y RNG, y permite reanudar. En
+evaluación usa la acción determinista argmax. La paridad con DQN-SB3 es
+deliberada: mismos hiperparámetros, arquitectura, entorno y seed; la única
+diferencia es la implementación. Lo validamos con un bandit, tests de save/load,
+un entorno falso de integración y un smoke real de 32 pasos.
+
+\slide{7}{Curriculum y reward shaping por ruta}{0:45}
+\speaker{Vicente Wiederhold}
+El currículum divide el problema en tres etapas sobre el mismo mundo. Primero
+entrenamos la entrada final, que está cerca de la meta y tiene un waypoint.
+Después el desvío desde el checkpoint 3, con cuatro waypoints. Finalmente la ruta
+completa desde el spawn exterior, con siete waypoints. Cada etapa continúa los
+pesos de la anterior y reinicia contador y exploración; la recompensa terminal
+$+1$ se conserva.
+
+El shaping es potencial basado en la distancia restante por la ruta:
+$\Phi(s)=-d_{\text{restante}}(s)$, y la recompensa auxiliar es
+$0.05(\gamma\Phi(s')-\Phi(s))$. En estados terminales el potencial se anula.
+Los waypoints tienen radios entre 0.6 y 1.5 bloques y fueron verificados en
+Minecraft. Las coordenadas de la ruta solo se usan en la recompensa y en las
+métricas; la observación de la política no cambia.
+
+\slide{8}{Resultados de entrenamiento: 200k por algoritmo}{1:00}
+\speaker{Vicente Hernández}
+Esta tabla muestra los éxitos durante entrenamiento con 200.000 pasos por
+algoritmo. Cada celda es episodios exitosos sobre episodios terminados, con la
+tasa entre paréntesis. La política es estocástica durante el entrenamiento.
+
+Los tres algoritmos aprenden muy bien la entrada final: DQN propio 99,19\%,
+DQN-SB3 97,56\% y PPO 99,53\%. En el desvío todos bajan: 1,98\%, 7,14\% y 7,55\%.
+En la ruta completa la diferencia es clara: DQN propio logra 1 éxito de 819
+episodios, DQN-SB3 ninguno de 451, y PPO logra 13 de 268, un 4,85\%, con 7 de 7
+waypoints alcanzados. PPO es el único con éxitos repetidos en la ruta completa
+durante entrenamiento. El baseline aleatorio, con 30 episodios de 500
+decisiones, obtuvo 0 éxitos, 299,8 pasos medios y 10,04 decisiones por segundo.
+
+\slide{9}{Análisis: rendimiento limitado por la estocasticidad del entorno}{1:15}
+\speaker{Vicente Hernández}
+El resultado global es limitado: ni DQN ni PPO completan la ruta completa de
+forma determinista; los tres algoritmos obtienen 0 de 30. PPO es el que muestra
+la mejor señal: 13 de 268 en entrenamiento, 4,85\%, y 7 de 7 waypoints; DQN
+propio consigue 1 de 819 y DQN-SB3 ninguno de 451. La entrada final se aprende
+bien, pero el desvío y la ruta completa se degradan rápido.
+
+La limitación principal viene de la estocasticidad del entorno. En Minecraft
+real, la física, los ticks y el control hacen que la misma macro no reproduzca
+exactamente el mismo movimiento, y los errores se acumulan. Además, la
+observación local $3\times3\times3$ convierte la tarea en un POMDP: el agente no
+ve el corredor completo ni el estado oculto. A esto se suma que el
+entrenamiento muestrea acciones mientras la evaluación usa argmax: un éxito
+estocástico no implica una política determinista robusta.
+
+La consecuencia es que, con 200.000 pasos y una sola seed, el agente aprende a
+acercarse, pero no una política robusta. Para mejorar hace falta reducir la
+estocasticidad del entorno y la observabilidad parcial.
+
+\slide{10}{Mejoras intentadas: reward shaping por ruta}{0:55}
+\speaker{Vicente Wiederhold}
+Para mitigar esa limitación intentamos dos mejoras principales: un currículum de
+tres etapas, que ya vimos, y un shaping potencial por waypoints en lugar de
+recompensa sparse o distancia euclidiana. La tabla compara las tres condiciones
+con DQN-SB3 durante 20.000 pasos en el mismo mundo y con la misma seed.
+
+Con sparse terminal hay 117 episodios, 0 éxitos, 69,8\% de mejor progreso y
+8,5\% de progreso medio, con 102 muertes. Con potencial por distancia hay 71
+episodios, 0 éxitos, 90,4\% de mejor progreso, 28,6\% de progreso medio y 53
+muertes. Con potencial por waypoints hay 41 episodios, 1 éxito, 2,44\%, 100\% de
+mejor progreso, 51,4\% de progreso medio, 6 de 7 waypoints y sólo 2 muertes.
+
+La mejora es real: el shaping aumenta el progreso medio y reduce mucho las
+muertes. La distancia euclidiana alcanza 90,4\% de mejor progreso pero 0 de 7
+waypoints, porque puede premiar acercarse a través de paredes o lava. El
+potencial por ruta es el más alineado con el camino transitable, aunque sólo
+obtiene un éxito en 41 episodios, con un intervalo de confianza de 0,43 a
+12,60\%. Es una señal prometedora, no evidencia concluyente; y son datos de
+entrenamiento estocástico, no de evaluación determinista.
+
+\slide{11}{Del Minecraft realista a un playground controlado}{0:35}
+\speaker{Vicente Hernández}
+Como el Minecraft realista sigue siendo difícil por su estocasticidad y su
+observabilidad parcial, el siguiente paso es pasar a un playground controlado:
+seguimos en Minecraft, pero con cambios dentro del mundo para reducir qué
+variable está bloqueando el aprendizaje.
+
+En el Minecraft realista ya evaluado tenemos física, ticks y control completos,
+observación local y acciones fijas, con una world seed y una training seed; el
+resultado fue progreso y entrada final, pero 0 de 30 en ruta completa. En el
+playground ya implementamos cambios al entorno y presentamos resultados
+iniciales en las siguientes diapositivas. La idea no es abandonar Minecraft,
+sino medir primero en un banco controlado qué condición hace viable el
+aprendizaje y después transferirla al entorno realista.
+
+\slide{12}{Playground: cambios al entorno}{0:45}
+\speaker{Vicente Wiederhold}
+El primer cambio es terminar el episodio cuando el jugador cae hasta $Y=60$ o
+menos, con \texttt{--death-y 60}; CraftGround reinicia en el spawn. Además, una
+caída o muerte entrega recompensa terminal $-1$ por defecto, ajustable con
+\texttt{--failure-penalty}. Los wrappers de shaping omiten el shaping del paso
+terminal en fallos para que no neutralice esa penalización.
+
+El segundo cambio es la reparación local de huecos: con
+\texttt{--repair-small-gaps}, si el agente está en el suelo, el bloque reportado
+delante es aire y hay nether bricks a ambos lados, se coloca un nether brick en
+el hueco. No rellena bordes abiertos ni terreno desconocido y no requiere que
+el agente salte. También corregimos los waypoints: usamos
+\texttt{configs/seed54321\_intermediate\_route.json}, con spawn
+$(-701.5, 67, -390.5)$, yaw $-90^\circ$ y 4 waypoints del desvío; corridas
+previas habían usado por error los waypoints de la ruta completa. Se
+escanearon los 4 segmentos centrales y el piso de nether bricks estaba continuo
+en el centro, así que no se aplicaron parches estáticos a la estructura.
+
+\slide{13}{PPO intermedio: resultados del playground (200k pasos)}{0:55}
+\speaker{Vicente Hernández}
+La prueba es PPO-SB3 sobre la seed 54321, en la etapa
+\texttt{detour\_from\_checkpoint3}, con spawn $(-701.5, 67, -390.5)$, yaw
+$-90^\circ$ y 4 waypoints intermedios. Usamos 200.000 pasos, CPU, tick 40,
+\texttt{n\_steps=32}, batch 8, imagen $160\times90$, sin preview.
+
+Se registraron 493 episodios terminados: 40 éxitos, 8,11\%, con IC95\% de Wilson
+de 6,01 a 10,86\%. Hubo 119 caídas o muertes y 334 timeouts de 500 pasos. El
+progreso medio fue 20,46\%, con 1,94 waypoints medios y un máximo de 4 de 4. La
+duración aproximada fue 5 horas 37 minutos, estimada por los timestamps de
+configuración y modelo porque \texttt{total\_wall\_seconds} quedó en cero. El
+último episodio registrado terminó en el paso 199.732; los pasos restantes
+corresponden a un episodio que seguía activo al terminar.
+
+La lectura es aprendizaje parcial: llega a la meta en algunos episodios y
+alcanza 4 de 4 waypoints, pero la tasa de caídas y los timeouts siguen siendo
+altos; no es una política estable. Además, son datos de entrenamiento
+estocástico en la etapa de desvío, no una evaluación determinista formal. En
+una reproducción exploratoria de 8 episodios estocásticos del modelo final hubo
+1 éxito, 2 caídas cerca de $(-745, 59.4, -409)$, lejos de la ruta verificada, y
+5 timeouts de 500 pasos. Eso sugiere que algunas caídas ocurren cuando la
+política se aleja del tramo verificado; es una muestra pequeña y no sustituye
+una evaluación formal.
+
+\slide{14}{Conclusiones y trabajo futuro}{0:40}
+\speaker{Vicente Wiederhold}
+En conclusión, Minecraft real es un banco válido, pero su estocasticidad y la
+observación local hacen lento el aprendizaje. DQN y PPO no logran una política
+determinista robusta en ruta completa; PPO da la mejor señal, con 4,85\% en
+entrenamiento y 7 de 7 waypoints. El currículum y el shaping por ruta, las
+mejoras que intentamos, aumentan el progreso pero no cierran la brecha por sí
+solos.
+
+La primera iteración del playground con PPO intermedio da aprendizaje parcial:
+40 de 493 éxitos y 4 de 4 waypoints, pero 119 fallos y 334 timeouts. El
+siguiente paso es refinar las mejoras del entorno para reducir caídas y
+timeouts, corregir la deriva fuera de la ruta y evaluar de forma determinista.
+Después transferiríamos las mejoras al Minecraft realista y evaluaríamos en
+seeds reservadas; también queda cerrar la evaluación por etapa y por checkpoint.
+
+\slide{15}{Cierre}{0:10}
+\speaker{Ambos}
+Gracias. ¿Preguntas? El código, el protocolo y las diapositivas de backup están
+en el repositorio; podemos compartir en pantalla cualquier archivo.
+
+\section*{Preguntas: diapositivas de backup}
+\begin{itemize}
+  \item \textbf{Código:} wrapper/observación, DQN propio, currículum y shaping.
+  \item \textbf{Protocolo:} comparación principal, evaluación congelada y comandos.
+  \item \textbf{Mapa del repositorio:} archivo por archivo.
+\end{itemize}
+
+\section*{Reparto de presentadores}
+\begin{center}
+\begin{tabular}{@{}clc@{}}
+\textbf{Slide} & \textbf{Tema} & \textbf{Presenta} \\
+\hline
+1--4 & Portada, problema, entorno, interfaz & Vicente Hernández \\
+5 & Métodos y protocolo & Vicente Wiederhold \\
+6 & DQN propio & Vicente Hernández \\
+7 & Curriculum y shaping & Vicente Wiederhold \\
+8 & Entrenamiento 200k & Vicente Hernández \\
+9 & Análisis y estocasticidad & Vicente Hernández \\
+10 & Mejoras intentadas & Vicente Wiederhold \\
+11 & Del realista al playground & Vicente Hernández \\
+12 & Cambios al entorno & Vicente Wiederhold \\
+13 & Resultados PPO intermedio & Vicente Hernández \\
+14 & Conclusiones y futuro & Vicente Wiederhold \\
+15 & Cierre y preguntas & Ambos \\
+\end{tabular}
+\end{center}
+
+\end{document}

@@ -1,0 +1,242 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\definecolor{NetherRed}{RGB}{132,35,42}
+\definecolor{NetherOrange}{RGB}{220,111,54}
+\definecolor{NetherDark}{RGB}{42,35,39}
+\definecolor{NetherLight}{RGB}{250,245,241}
+\setbeamercolor{structure}{fg=NetherRed}
+\setbeamercolor{title}{fg=white,bg=NetherRed}
+\setbeamercolor{subtitle}{fg=NetherLight}
+\setbeamercolor{frametitle}{fg=NetherDark,bg=NetherLight}
+\setbeamercolor{block title}{fg=white,bg=NetherRed}
+\setbeamercolor{block body}{fg=NetherDark,bg=NetherLight}
+\setbeamercolor{alerted text}{fg=NetherOrange}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setlength{\leftmargini}{1.2em}
+
+\title[RL en Nether Fortress]{Navegación con aprendizaje por refuerzo en una Nether Fortress}
+\subtitle{Desde una entrada conocida hasta la lava well room}
+\author{Vicente Hernández \and Vicente Wiederhold}
+\institute{Aprendizaje por Refuerzo}
+\date{Presentación 2 \,|\, 11 y 13 de noviembre de 2026}
+
+\begin{document}
+
+% Exposición estimada: 8:55. Las consultas (3 min) son aparte.
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% Tiempo sugerido: 0:50
+\begin{frame}{Problema y objetivo}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.58\textwidth}
+      \begin{block}{Pregunta del proyecto}
+        ¿Puede un agente aprender a navegar desde una entrada exterior conocida
+        hasta la \emph{lava well room} usando solo información local del mundo?
+      \end{block}
+      \begin{itemize}
+        \item El agente no busca la fortaleza: empieza en un spawn conocido.
+        \item Minecraft genera fortalezas procedurales; los pasillos y desniveles
+          requieren explorar y orientarse.
+        \item Se formula como un problema parcialmente observable (POMDP).
+      \end{itemize}
+    \column{0.38\textwidth}
+      \begin{alertblock}{Criterio de éxito}
+        Entrar en la región de la lava well room. La meta entrega \textbf{+1};
+        la muerte y el timeout entregan \textbf{0}.
+      \end{alertblock}
+      \small La coordenada de la meta se usa para recompensa y evaluación, pero
+      no se entrega como observación a la política.
+  \end{columns}
+\end{frame}
+
+% Tiempo sugerido: 0:55
+\begin{frame}{Fortaleza piloto y configuración}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      \begin{block}{Mundo de prueba}
+        \begin{itemize}
+          \item Minecraft Java 1.21.0; CraftGround 2.7.4.
+          \item Seed del mundo: \texttt{12345}.
+          \item Spawn aprobado: \texttt{(95.5, 61, 736.5)}, yaw $0^\circ$.
+          \item Meta (AABB inclusiva): \texttt{(66,55,668)--(78,68,680)}.
+          \item Mobs desactivados; tick rate fijado en 20.
+        \end{itemize}
+      \end{block}
+    \column{0.49\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        node distance=0.65cm,
+        box/.style={rounded corners,draw=NetherRed,fill=NetherLight,
+                    align=center,minimum width=3.4cm,minimum height=0.9cm},
+        arrow/.style={-{Stealth[length=2.5mm]},thick,draw=NetherOrange}
+      ]
+        \node[box] (spawn) {Entrada / spawn\\\scriptsize $(95.5,61,736.5)$};
+        \node[box,below=of spawn] (route) {Puente y corredores\\\scriptsize navegación local};
+        \node[box,below=of route] (goal) {Lava well room\\\scriptsize AABB objetivo};
+        \draw[arrow] (spawn) -- (route);
+        \draw[arrow] (route) -- (goal);
+      \end{tikzpicture}
+      \vspace{0.4em}
+
+      {\scriptsize Esquema conceptual; no representa la ruta a escala.}
+  \end{columns}
+\end{frame}
+
+% Tiempo sugerido: 1:15
+\begin{frame}{Método: entorno, observación y acciones}
+  \begin{columns}[T,onlytextwidth]
+    \setlength{\columnsep}{0.45cm}
+    \column{0.31\textwidth}
+      \begin{block}{Observación}
+        \begin{itemize}
+          \item Vecindad local de bloques $3\times3\times3$.
+          \item Codificación one-hot egocéntrica.
+          \item Yaw, suelo, lava y salud.
+          \item Frame stack de 4.
+        \end{itemize}
+      \end{block}
+    \column{0.31\textwidth}
+      \begin{block}{Acciones}
+        \begin{itemize}
+          \item Avanzar / retroceder.
+          \item Strafe izquierda / derecha.
+          \item Girar izquierda / derecha.
+          \item Macro inicial: 4 ticks por decisión.
+        \end{itemize}
+      \end{block}
+    \column{0.31\textwidth}
+      \begin{block}{Algoritmos probados}
+        \begin{itemize}
+          \item Baseline aleatorio.
+          \item PPO de Stable-Baselines3.
+          \item DQN de Stable-Baselines3.
+          \item Ablación con shaping potencial.
+        \end{itemize}
+      \end{block}
+  \end{columns}
+  \vspace{0.4em}
+  \centering
+  \small Wrapper Gymnasium propio; el espacio de acciones actual es una primera
+  abstracción y queda sujeto a revisión para Minecraft real.
+\end{frame}
+
+% Tiempo sugerido: 1:00
+\begin{frame}{Factibilidad y baseline aleatorio}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      \begin{itemize}
+        \item Cuatro resets consecutivos volvieron al spawn, mirando al norte y
+          sobre el suelo.
+        \item Se verificó éxito $\rightarrow$ reset $\rightarrow$ siguiente paso.
+        \item También muerte $\rightarrow$ reset; el cierre no dejó clientes abiertos.
+        \item El giro de $90^\circ$ produjo cerca de $90^\circ$ reales.
+      \end{itemize}
+    \column{0.45\textwidth}
+      \begin{block}{10 episodios aleatorios}
+        \begin{tabular}{@{}lr@{}}
+          Decisiones ejecutadas & 950 \\
+          Éxitos & 0/10 \\
+          Muertes & 1 (paso 50) \\
+          Límite alcanzado & 9 episodios \\
+          Throughput steady-state & 4.92 dec./s \\
+          Primer arranque & 64.2 s \\
+        \end{tabular}
+      \end{block}
+  \end{columns}
+  \vspace{0.3em}
+  \centering
+  {\scriptsize Baseline en una sola seed; no es una estimación de generalización.}
+\end{frame}
+
+% Tiempo sugerido: 1:40
+\begin{frame}{Resultados actuales de aprendizaje}
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{@{}l r c X@{}}
+    \toprule
+    Método & Pasos & Éxitos & Mejor señal observada \\
+    \midrule
+    Aleatorio & 950 & 0/10 & 1 muerte; 9 timeouts \\
+    DQN sparse & 19{,}571 & 0 & 7\% de reducción del proxy de distancia \\
+    DQN + shaping potencial & 20{,}000 & 0 & 31\% de reducción del proxy \\
+    PPO sparse (acumulado) & 103{,}569 & 0 & Sin llegada a la meta \\
+    PPO ajustado & 20{,}480 & 0 & Sin llegada a la meta \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{0.8em}
+  \begin{alertblock}{Cómo interpretar el 31\%}
+    Es la mayor reducción de distancia euclidiana a la AABB objetivo, no el
+    porcentaje de la ruta recorrida ni una llegada exitosa.
+  \end{alertblock}
+  {\scriptsize Pilotos sobre la seed 12345 y con presupuestos/configuraciones
+  distintos; la tabla no es una comparación pareada.}
+\end{frame}
+
+% Tiempo sugerido: 1:45
+\begin{frame}{Aprendizajes y correcciones}
+  \small
+  \begin{columns}[T,onlytextwidth]
+    \column{0.49\textwidth}
+      \begin{block}{Qué aprendimos}
+        \begin{itemize}
+          \item El entorno y el ciclo episódico ya funcionan en Minecraft real.
+          \item La recompensa terminal es muy escasa: ningún piloto llegó a la meta.
+          \item El shaping mejoró un proxy de progreso en DQN, pero no produjo éxito.
+          \item Un proxy geométrico puede no representar bien la ruta transitable.
+        \end{itemize}
+      \end{block}
+    \column{0.49\textwidth}
+      \begin{block}{Correcciones propuestas}
+        \begin{enumerate}
+          \item Revisar cómo definir acción y avance en Minecraft: macro fija de
+            4 ticks vs. duración/avance variable; no asumir que calibrar basta.
+          \item Comparar con igual presupuesto, observaciones y seeds.
+          \item Definir progreso con waypoints/ruta transitable, no solo distancia
+            euclidiana; probar currículo y mantener la ablación sparse.
+          \item Completar pruebas terminales de lava y timeout.
+        \end{enumerate}
+      \end{block}
+  \end{columns}
+  \vspace{0.25em}
+  \centering
+  {\scriptsize Pilotos solo en seed 12345; no se afirma generalización.}
+\end{frame}
+
+% Tiempo sugerido: 1:15
+\begin{frame}{Plan para las semanas restantes}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l X@{}}
+    \toprule
+    Integrante & Próximas responsabilidades (propuesta de reparto) \\
+    \midrule
+    Vicente Hernández & Implementar el DQN propio en PyTorch y compararlo con DQN
+      de SB3 usando las mismas observaciones, acciones y presupuesto. \\
+    Vicente Wiederhold & Preparar manifiesto y división de seeds; conducir evaluación
+      multi-seed de PPO/DQN y producir curvas/tablas comparables. \\
+    Ambos & Revisar el espacio de acciones y la definición de avance en Minecraft
+      real; acordar currículo/shaping, probar lava/timeout y cerrar el informe. \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{0.7em}
+  \begin{block}{Criterios de evaluación}
+    Tasa de éxito, decisiones hasta la meta, variabilidad entre seeds y throughput;
+    separar entrenamiento (70\%), validación (15\%) y prueba (15\%).
+  \end{block}
+\end{frame}
+
+\end{document}
