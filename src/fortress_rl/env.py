@@ -1,10 +1,3 @@
-"""Gymnasium wrapper for direct Nether Fortress navigation in CraftGround.
-
-The wrapper deliberately keeps target coordinates out of the policy
-observation. They are used only by the environment to produce the terminal
-success reward and evaluation information.
-"""
-
 from __future__ import annotations
 
 from collections import deque
@@ -19,12 +12,6 @@ from gymnasium import spaces
 
 
 def _capture_craftground_processes(craftground_env: gym.Env) -> list[Any]:
-    """Capture this CraftGround launch and Java processes attached to its IPC.
-
-    CraftGround normally terminates its launcher process group, but Gradle can
-    detach the Minecraft client from that group. Its per-instance IPC socket
-    gives us a narrow way to identify that client and its runtime ancestors.
-    """
     try:
         import psutil
     except ImportError:

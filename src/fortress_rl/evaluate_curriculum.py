@@ -1,5 +1,3 @@
-"""Deterministic, unshaped evaluation of frozen curriculum policies."""
-
 from __future__ import annotations
 
 import argparse

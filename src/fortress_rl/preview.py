@@ -1,5 +1,3 @@
-"""Live preview of the POV frames delivered by CraftGround."""
-
 from __future__ import annotations
 
 from typing import Any

@@ -1,5 +1,3 @@
-"""Summarize per-episode logs from one or more runs into a common table."""
-
 from __future__ import annotations
 
 import argparse

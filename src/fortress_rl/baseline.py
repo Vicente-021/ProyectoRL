@@ -13,6 +13,7 @@ import numpy as np
 from .env import GoalBounds, SpawnPoint, make_craftground_env
 
 
+# resultado de un episodio, el frozen implica que sus instancias no se pueden modificar
 @dataclass(frozen=True)
 class EpisodeResult:
     episode: int
@@ -27,7 +28,7 @@ class EpisodeResult:
     interaction_seconds: float
     elapsed_seconds: float
 
-
+# Agrupa toda una corrida guarda datos y expone estadisticas
 @dataclass(frozen=True)
 class BaselineResult:
     policy_seed: int
@@ -35,10 +36,12 @@ class BaselineResult:
     episodes: tuple[EpisodeResult, ...]
     action_counts: dict[str, int]
 
+    # cuanto tiempo corrio el episodio
     @property
     def total_interaction_seconds(self) -> float:
         return sum(episode.interaction_seconds for episode in self.episodes)
 
+    # tiempo de inicio del entorno
     @property
     def startup_seconds(self) -> float:
         return self.episodes[0].reset_seconds if self.episodes else 0.0
@@ -94,12 +97,6 @@ def run_random_baseline(
     max_episode_steps: int,
     seed: int,
 ) -> BaselineResult:
-    """Run uniformly random discrete actions and always close ``env``.
-
-    The NumPy generator controls the action sequence. Each Gymnasium reset also
-    receives a deterministic, episode-specific seed. The step limit is a
-    runner-side safety bound in addition to the environment's own truncation.
-    """
     try:
         return _run_random_baseline(
             env,

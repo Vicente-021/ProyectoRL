@@ -1,10 +1,3 @@
-"""Common per-episode logging for the project's RL runners.
-
-All algorithms write the same JSONL schema so training curves and evaluation
-tables can be produced from one place. The module is independent of
-Stable-Baselines3; the callback factory imports SB3 lazily.
-"""
-
 from __future__ import annotations
 
 import json

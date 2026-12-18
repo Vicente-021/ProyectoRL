@@ -1,5 +1,3 @@
-"""Sequential curriculum training for the SB3 agents in real Minecraft."""
-
 from __future__ import annotations
 
 import argparse

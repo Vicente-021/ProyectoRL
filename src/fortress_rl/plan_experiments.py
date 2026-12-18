@@ -1,9 +1,3 @@
-"""Generate reproducible commands from the comparison protocol.
-
-The planner never launches Minecraft or starts training. It validates the
-protocol and renders the exact commands for the training machine.
-"""
-
 from __future__ import annotations
 
 import argparse

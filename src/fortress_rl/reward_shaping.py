@@ -1,5 +1,3 @@
-"""Potential-based reward shaping using hidden goal geometry."""
-
 from __future__ import annotations
 
 import math

@@ -1,5 +1,3 @@
-"""Train a PPO policy directly in Minecraft through CraftGround."""
-
 from __future__ import annotations
 
 import argparse
@@ -226,7 +224,6 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
 
 
 def create_environment(args: argparse.Namespace) -> NetherFortressEnv:
-    """Create the real CraftGround Minecraft environment for this run."""
     return make_craftground_env(
         world_seed=args.world_seed,
         goal_bounds=GoalBounds(tuple(args.goal_min), tuple(args.goal_max)),
@@ -245,7 +242,6 @@ def create_environment(args: argparse.Namespace) -> NetherFortressEnv:
 
 
 def validate_craftground_toolchain() -> None:
-    """Fail early with useful guidance instead of hanging at first startup."""
     java = shutil.which("java")
     if java is None:
         raise SystemExit(

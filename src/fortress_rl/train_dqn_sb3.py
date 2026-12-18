@@ -1,5 +1,3 @@
-"""Run a time-boxed Stable-Baselines3 DQN pilot in real Minecraft."""
-
 from __future__ import annotations
 
 import argparse

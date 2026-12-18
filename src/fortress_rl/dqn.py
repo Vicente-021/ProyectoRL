@@ -1,15 +1,3 @@
-"""Compact PyTorch DQN agent for the Nether Fortress task.
-
-The implementation is deliberately small and self-contained so it can be
-compared against Stable-Baselines3 with the same observations, actions and
-reward wrappers. It provides the parts needed for the course comparison:
-replay buffer, target network, epsilon-greedy exploration, Huber loss,
-gradient clipping, checkpoints and resumable training.
-
-The agent does not know anything about Minecraft. Callers pass the observation
-and action sizes exposed by the Gymnasium environment.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -20,12 +8,10 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-
 CHECKPOINT_FORMAT = "fortress_rl.dqn.v1"
 
 
 def resolve_device(device: str) -> str:
-    """Return a concrete torch device string for the requested option."""
     if device == "auto":
         return "cuda" if torch.cuda.is_available() else "cpu"
     if device == "cuda" and not torch.cuda.is_available():
@@ -36,8 +22,6 @@ def resolve_device(device: str) -> str:
 
 
 class QNetwork(nn.Module):
-    """Multi-layer perceptron that maps observations to action values."""
-
     def __init__(
         self,
         observation_size: int,
@@ -59,8 +43,6 @@ class QNetwork(nn.Module):
 
 
 class ReplayBuffer:
-    """Fixed-capacity replay buffer storing float32 observations."""
-
     def __init__(
         self,
         capacity: int,
@@ -157,8 +139,6 @@ class ReplayBuffer:
 
 
 class DQNAgent:
-    """Minimal off-policy DQN with a hard-updated target network."""
-
     def __init__(
         self,
         observation_size: int,
@@ -240,15 +220,12 @@ class DQNAgent:
             self.model.parameters(), lr=self.learning_rate
         )
 
-        # Progress is kept separately from the replay buffer so a curriculum
-        # stage can restart the epsilon schedule without discarding the network.
         self.env_steps = 0
         self.gradient_updates = 0
         self.schedule_total = 0
         self.last_loss: float | None = None
 
     def config(self) -> dict[str, Any]:
-        """Hyperparameters needed to reconstruct this agent."""
         return {
             "observation_size": self.observation_size,
             "action_size": self.action_size,

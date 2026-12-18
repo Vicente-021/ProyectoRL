@@ -1,11 +1,3 @@
-"""Train the project's own PyTorch DQN directly in Minecraft.
-
-This runner mirrors the Stable-Baselines3 DQN pilot but uses
-:class:`fortress_rl.dqn.DQNAgent`. It shares the CraftGround environment,
-observation, action space and reward wrappers with the other runners, so the
-comparison only changes the learning implementation.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -254,12 +246,11 @@ def _make_writer(enabled: bool, run_dir: Path):
 
 def train(args: argparse.Namespace) -> Path:
     try:
-        import torch  # noqa: F401
+        import torch
         from .dqn import DQNAgent, resolve_device
     except ImportError as error:
         raise SystemExit(
-            "Faltan dependencias del DQN propio. Instala torch con "
-            '`python -m pip install -e ".[training]"`.'
+            "falta instalarlooo"
         ) from error
 
     validate_craftground_toolchain()
