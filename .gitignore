@@ -14,3 +14,4 @@ artifacts/frozen/
 *.out
 *.snm
 *.toc
+*.vrb
